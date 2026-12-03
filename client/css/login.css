@@ -1,7 +1,3 @@
-body {
-    background-color: var(--branco10);
-}
-
 main {
     display: grid;
     place-items: center;
@@ -21,7 +17,8 @@ main {
     box-shadow: 2px 4px 1px var(--cinzaMaisClaro);
 }
     #formLogin .logo {
-        height: 40px;
+        max-height: 40px;
+
         justify-self: center;
         margin-bottom: 8px;
     }

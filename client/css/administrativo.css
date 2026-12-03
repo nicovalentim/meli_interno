@@ -1,22 +1,72 @@
 header {
-    color: var(--cinzaEscuro);
+    color: var(--branco10);
 }
 
 .administrativo {
-    display: grid;
-    grid-template-columns: repeat(4, auto);
-
-    font-size: 1.2em;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
 }
 
-@media (max-width: 1024px) {
-    .administrativo {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+.areaAdmin {
+    display: block;
+    padding: 0;
+}
+    .areaAdmin > h2 {
+        margin: 0 0 4px;
+        color: var(--azul);
     }
+    .areaAdmin > p {
+        margin: 0 0 16px;
+        color: var(--cinza);
+    }
+
+.indicadores {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: 16px;
+}
+    .indicador {
+        text-align: center;
+        padding: 20px 12px;
+    }
+        .indicadorValor,
+        .indicadorRotulo {
+            margin: 0;
+        }
+        .indicadorValor {
+            color: var(--azul);
+            font-size: 2.2em;
+            font-weight: 600;
+        }
+        .indicadorRotulo {
+            color: var(--cinza);
+        }
+
+.painelGrade {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 24px;
+}
+    .painel {
+        align-content: start;
+        gap: 12px;
+    }
+        .painel h3 {
+            margin: 0;
+            color: var(--azul);
+        }
+    .painelLargo {
+        grid-column: 1 / -1;
+    }
+
+canvas.grafico {
+    display: block;
+    width: 100%;
+    height: 260px;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 480px) {
     .administrativo {
-        grid-template-columns: minmax(0, 1fr);
+        gap: 32px;
     }
 }

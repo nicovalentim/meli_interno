@@ -1,8 +1,8 @@
-import { banco } from "./banco.js";
-import { cursos, formatar } from "./global.js";
+import { banco, ApiErro, sessao } from "./banco.js";
+import { cursos, formatar, formulario, menuUsuario } from "./global.js";
 import { rota } from "./rotas.js";
 
-const avatar = "../rsc/icones/avatar.png";
+const avatarPadrao = "../rsc/icones/avatar.png";
 
 let dadosEmMemoria = null;
 
@@ -15,6 +15,7 @@ function dadosDoUsuario() {
 }
 
 const usuario = {
+    dados: () => dadosDoUsuario(),
     nome: async () => (await dadosDoUsuario())?.nome ?? null,
     emprego: async () => (await dadosDoUsuario())?.emprego ?? null,
     imagem: async () => (await dadosDoUsuario())?.imagem ?? null,
@@ -27,6 +28,147 @@ const usuario = {
         } catch {
             return null;
         }
+    },
+
+    async salvar(mudancas) {
+        const resposta = await banco.enviar("PATCH", rota.perfil, mudancas);
+        const novo = { ...((await dadosDoUsuario()) ?? {}), ...mudancas, ...(resposta ?? {}) };
+        dadosEmMemoria = Promise.resolve(novo);
+
+        const daSessao = sessao.usuario() ?? {};
+        sessao.atualizarUsuario({
+            nome: novo.nome ?? daSessao.nome,
+            imagem: "imagem" in novo ? novo.imagem : (daSessao.imagem ?? null)
+        });
+        return novo;
+    }
+};
+
+const edicao = {
+    prefixo: "perfilEdicao",
+    originais: {},
+    temporizador: null,
+
+    campos: [
+        { nome: "nome", rotulo: "Nome", tipo: "texto", obrigatorio: true, tamanhoMaximo: 120 },
+        { nome: "emprego", rotulo: "Cargo", tipo: "texto", tamanhoMaximo: 120 },
+        {
+            nome: "imagem", rotulo: "Foto de perfil", tipo: "texto", tamanhoMaximo: 300,
+            dica: "Opcional. URL ou caminho, ex.: /rsc/icones/avatar.png"
+        }
+    ],
+
+    elemento: (id) => document.getElementById(id),
+
+    sincronizar() {
+        this.elemento("secaoEdicaoPerfil").hidden =
+            this.elemento("painelEdicaoPerfil").hidden && this.elemento("mensagemPerfil").hidden;
+    },
+
+    avisar(texto) {
+        const mensagem = this.elemento("mensagemPerfil");
+        mensagem.textContent = texto;
+        mensagem.dataset.tipo = "sucesso";
+        mensagem.hidden = !texto;
+        this.sincronizar();
+
+        clearTimeout(this.temporizador);
+        if (texto) this.temporizador = setTimeout(() => this.avisar(""), 5000);
+    },
+
+    async valoresAtuais() {
+        const dados = await usuario.dados();
+        const daSessao = sessao.usuario() ?? {};
+        return {
+            nome: dados?.nome ?? daSessao.nome ?? "",
+            emprego: dados?.emprego ?? "",
+            imagem: dados?.imagem ?? daSessao.imagem ?? ""
+        };
+    },
+
+    async abrir() {
+        this.avisar("");
+        this.originais = await this.valoresAtuais();
+
+        const painel = this.elemento("painelEdicaoPerfil");
+        painel.innerHTML = formulario.gerar({
+            prefixo: this.prefixo,
+            titulo: "Editar perfil",
+            descricao: "Atualize como você aparece no portal.",
+            campos: this.campos,
+            valores: this.originais,
+            rotuloEnviar: "Salvar alterações",
+            cancelavel: true
+        });
+
+        const form = painel.querySelector("form");
+        form.addEventListener("submit", (evento) => this.enviar(evento));
+        form.querySelector(".botaoCancelar").addEventListener("click", () => this.fechar());
+
+        painel.hidden = false;
+        this.elemento("botaoEditarPerfil").setAttribute("aria-expa nded", "true");
+        this.sincronizar();
+        form.elements.nome.focus();
+    },
+
+    fechar() {
+        const painel = this.elemento("painelEdicaoPerfil");
+        painel.hidden = true;
+        painel.innerHTML = "";
+
+        const botao = this.elemento("botaoEditarPerfil");
+        botao.setAttribute("aria-expanded", "false");
+        botao.focus();
+        this.sincronizar();
+    },
+
+    alternar() {
+        if (this.elemento("painelEdicaoPerfil").hidden) this.abrir();
+        else this.fechar();
+    },
+
+    mensagemDeErro(erro) {
+        if (!(erro instanceof ApiErro)) return "Não foi possível salvar. Tente novamente.";
+        if (erro.status === 0) return "Não foi possível conectar ao servidor.";
+        if (erro.semPermissao) return "Seu perfil não tem permissão para editar estes dados.";
+        if (erro.status === 405 || (erro.naoEncontrado && erro.message === "Not Found")) {
+            return "O servidor ainda não tem a rota para salvar o perfil (PATCH /perfil).";
+        }
+        return erro.message;
+    },
+
+    async enviar(evento) {
+        evento.preventDefault();
+
+        const form = evento.currentTarget;
+        const botao = form.querySelector(".botaoEnviar");
+
+        formulario.mensagem(form, "");
+        const valores = formulario.ler(form, this.campos);
+        const erros = formulario.validar(this.campos, valores);
+        if (formulario.mostrarErros(this.prefixo, this.campos, erros)) return;
+
+        const mudancas = formulario.alterados(this.campos, valores, this.originais);
+        if (Object.keys(mudancas).length === 0) {
+            this.fechar();
+            return;
+        }
+
+        botao.disabled = true;
+        try {
+            await usuario.salvar(mudancas);
+            await perfil.cabecalho(true);
+            menuUsuario.atualizar();
+            this.fechar();
+            this.avisar("Perfil atualizado.");
+        } catch (erro) {
+            formulario.mensagem(form, this.mensagemDeErro(erro), "erro");
+            botao.disabled = false;
+        }
+    },
+
+    montar() {
+        this.elemento("botaoEditarPerfil")?.addEventListener("click", () => this.alternar());
     }
 };
 
@@ -40,10 +182,11 @@ export const perfil = {
             .replace(/'/g, "&#39;");
     },
 
-    async texto(hook, id) {
+    async texto(hook, id, limpar = false) {
         const valor = await hook();
         const elemento = document.getElementById(id);
-        if (valor !== null && valor !== undefined && valor !== "" && elemento) elemento.textContent = valor;
+        const vazio = valor === null || valor === undefined || valor === "";
+        if (elemento && (limpar || !vazio)) elemento.textContent = vazio ? "" : valor;
     },
 
     async numero(hook, id) {
@@ -55,12 +198,24 @@ export const perfil = {
     },
 
     async imagem() {
-        const avatar = document.getElementById("avatarPerfil");
-        if (!avatar) return;
+        const foto = document.getElementById("avatarPerfil");
+        if (!foto) return;
 
-        avatar.src = avatar;
+        foto.onerror = () => {
+            foto.onerror = null;
+            foto.src = avatarPadrao;
+        };
+        foto.src = avatarPadrao;
         const url = await usuario.imagem();
-        if (url) avatar.src = url;
+        if (url) foto.src = url;
+    },
+
+    async cabecalho(limpar = false) {
+        await Promise.all([
+            this.texto(usuario.nome, "perfilNome", limpar),
+            this.texto(usuario.emprego, "perfilEmprego", limpar),
+            this.imagem()
+        ]);
     },
 
     cardEmProgresso(curso) {
@@ -105,10 +260,10 @@ export const perfil = {
     },
 
     async render() {
+        edicao.montar();
+
         await Promise.all([
-            this.texto(usuario.nome, "perfilNome"),
-            this.texto(usuario.emprego, "perfilEmprego"),
-            this.imagem(),
+            this.cabecalho(),
             this.numero(usuario.eventosAtendidos, "indEventosAtendidos"),
             this.numero(usuario.vagasCandidatadas, "indVagasCandidatadas"),
             this.cursos()

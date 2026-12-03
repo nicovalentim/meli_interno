@@ -1,0 +1,207 @@
+.buscaTabela {
+    box-sizing: border-box;
+    width: 100%;
+    border: 1px solid var(--cinzaMaisClaro);
+    border-radius: 8px;
+    padding: 12px;
+
+    background-color: var(--branco);
+    color: var(--cinzaEscuro);
+    font: inherit;
+}
+    .buscaTabela:focus {
+        outline: 2px solid var(--azulClaro);
+        border-color: var(--azulClaro);
+    }
+
+.tabelaRolagem {
+    max-height: 420px;
+    overflow: auto;
+    border: 1px solid var(--cinzaMaisClaro);
+    border-radius: 8px;
+}
+    .tabelaRolagem table {
+        width: 100%;
+        min-width: 480px;
+        border-collapse: collapse;
+    }
+    .tabelaRolagem th,
+    .tabelaRolagem td {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--branco10);
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+    .tabelaRolagem th {
+        position: sticky;
+        top: 0;
+        background-color: var(--branco10);
+        color: var(--azul);
+        font-weight: 600;
+    }
+    .tabelaRolagem tbody tr:hover {
+        background-color: var(--branco10);
+    }
+
+.miniaturaTabela {
+    width: 32px;
+    height: 32px;
+    margin-right: 10px;
+    border-radius: 50%;
+    object-fit: cover;
+    vertical-align: middle;
+}
+
+.avisoTabela,
+.contadorTabela {
+    margin: 0;
+    color: var(--cinza);
+    font-size: 0.9em;
+}
+
+section.areaGestao {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+    section.areaGestao[hidden] {
+        display: none;
+    }
+
+.painelGestao {
+    display: grid;
+    gap: 12px;
+    box-sizing: border-box;
+    padding: 16px;
+
+    background-color: var(--branco);
+    border-radius: 16px;
+    box-shadow: 2px 4px 1px var(--cinzaMaisClaro);
+    user-select: text;
+}
+
+.cabecalhoGestao {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+    .cabecalhoGestao h3 {
+        margin: 0;
+        color: var(--azul);
+        text-align: left;
+    }
+    .descricaoGestao {
+        margin: 4px 0 0;
+        color: var(--cinza);
+    }
+
+.mensagemGestao {
+    margin: 0;
+}
+
+.botaoSeta {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+
+    background-color: var(--branco10);
+    cursor: pointer;
+}
+    .botaoSeta:hover {
+        background-color: var(--cinzaMaisClaro);
+    }
+    .botaoSeta .seta {
+        width: 10px;
+        height: 10px;
+        margin-top: -4px;
+        border-right: 3px solid var(--azul);
+        border-bottom: 3px solid var(--azul);
+        transform: rotate(45deg);
+        transition: transform 0.2s;
+    }
+    .botaoSeta[aria-expanded="true"] .seta {
+        margin-top: 4px;
+        transform: rotate(-135deg);
+    }
+
+.corpoGestao {
+    display: grid;
+    gap: 12px;
+}
+    .corpoGestao[hidden] {
+        display: none;
+    }
+
+.barraGestao {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+    .barraGestao .buscaTabela {
+        flex: 1;
+        min-width: 0;
+    }
+
+.botaoMais {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+
+    background-color: var(--azulClaro);
+    color: var(--branco);
+    font: inherit;
+    font-size: 28px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.2s, background-color 0.2s;
+}
+    .botaoMais:hover {
+        background-color: var(--azul);
+    }
+    .botaoMais[aria-expanded="true"] {
+        background-color: var(--cinza);
+        transform: rotate(45deg);
+    }
+
+.areaFormulario {
+    padding: 16px;
+    border-radius: 12px;
+    background-color: var(--branco10);
+}
+
+.botaoEditar {
+    border: 1px solid var(--azulClaro);
+    border-radius: 8px;
+    padding: 6px 14px;
+
+    background-color: transparent;
+    color: var(--azulClaro);
+    font: inherit;
+    cursor: pointer;
+}
+    .botaoEditar:hover {
+        background-color: var(--azulClaro);
+        color: var(--branco);
+    }
+
+.painelGestao .tabelaRolagem table {
+    min-width: 680px;
+}
+    .painelGestao .tabelaRolagem th,
+    .painelGestao .tabelaRolagem td {
+        overflow-wrap: break-word;
+    }
+
+.tabelaRolagem tbody tr.emEdicao {
+    background-color: var(--amareloMaisClaro);
+}

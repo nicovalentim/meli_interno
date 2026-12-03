@@ -1,0 +1,130 @@
+
+.painelFormulario {
+    display: block;
+    box-sizing: border-box;
+    padding: 16px 32px;
+
+    background-color: var(--branco);
+    border-radius: 16px;
+    box-shadow: 2px 4px 1px var(--cinzaMaisClaro);
+    user-select: text;
+}
+    .painelFormulario[hidden] {
+        display: none;
+    }
+
+.formulario {
+    display: grid;
+    gap: 12px;
+}
+    .formulario h3,
+    .formulario p {
+        margin: 0;
+        text-align: left;
+    }
+    .formulario h3 {
+        color: var(--azul);
+    }
+    .descricaoFormulario {
+        color: var(--cinza);
+    }
+
+.camposFormulario {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 12px 16px;
+}
+    .campoFormulario {
+        display: grid;
+        align-content: start;
+        gap: 4px;
+    }
+        .campoFormulario label {
+            font-weight: 600;
+        }
+        .campoFormulario input,
+        .campoFormulario select {
+            box-sizing: border-box;
+            width: 100%;
+            border: 1px solid var(--cinzaMaisClaro);
+            border-radius: 8px;
+            padding: 12px;
+
+            background-color: var(--branco);
+            color: var(--cinzaEscuro);
+            font: inherit;
+        }
+            .campoFormulario input:focus,
+            .campoFormulario select:focus {
+                outline: 2px solid var(--azulClaro);
+                border-color: var(--azulClaro);
+            }
+            .campoFormulario input[aria-invalid="true"],
+            .campoFormulario select[aria-invalid="true"] {
+                border-color: var(--shops);
+            }
+        .dicaFormulario {
+            color: var(--cinza);
+            font-size: 0.85em;
+        }
+        .erroFormulario {
+            color: var(--shops);
+            font-size: 0.85em;
+        }
+
+.mensagemFormulario {
+    padding: 12px 16px;
+    border-radius: 8px;
+}
+    .mensagemFormulario[data-tipo="sucesso"] {
+        background-color: var(--credito);
+        color: var(--cinzaEscuro);
+    }
+    .mensagemFormulario[data-tipo="aviso"] {
+        background-color: var(--branco10);
+        color: var(--cinzaEscuro);
+    }
+    .mensagemFormulario[data-tipo="erro"] {
+        background-color: var(--shops);
+        color: var(--branco);
+    }
+
+.botoesFormulario {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+    .botoesFormulario button {
+        border: none;
+        border-radius: 8px;
+        padding: 12px 24px;
+
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .botoesFormulario .botaoEnviar {
+        background-color: var(--azulClaro);
+        color: var(--branco);
+    }
+        .botoesFormulario .botaoEnviar:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+    .botoesFormulario .botaoCancelar {
+        border: 1px solid var(--cinzaMaisClaro);
+        background-color: transparent;
+        color: var(--cinzaEscuro);
+    }
+        .botoesFormulario .botaoCancelar:hover {
+            background-color: var(--cinzaMaisClaro);
+        }
+
+@media (max-width: 480px) {
+    .painelFormulario {
+        padding: 16px;
+    }
+    .botoesFormulario button {
+        flex: 1 1 100%;
+    }
+}

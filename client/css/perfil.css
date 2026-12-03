@@ -35,7 +35,31 @@ header {
             margin: 0;
         }
 
-/* indicadores */
+    #botaoEditarPerfil {
+        border: none;
+        border-radius: 8px;
+        margin-top: 8px;
+        padding: 8px;
+        width: fit-content;
+
+        background-color: var(--azul);
+        color: var(--branco10);
+        font: inherit;
+        cursor: pointer;
+    }
+        #botaoEditarPerfil:hover,
+        #botaoEditarPerfil[aria-expanded="true"] {
+            background-color: var(--azulClaro);
+        }
+
+section.edicaoPerfil {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+    section.edicaoPerfil[hidden] {
+        display: none;
+    }
+
 section.indicadores {
     grid-template-columns: repeat(2, 1fr);
 }
@@ -46,7 +70,6 @@ section.indicadores {
         margin: 0;
     }
 
-/* acompanhador de cursos */
 #perfilCursos {
     grid-template-columns: repeat(3, 1fr);
 }

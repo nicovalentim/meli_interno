@@ -1,4 +1,3 @@
-<!-- editar e fazer as coisas aqui depois  -->
 <html>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,18 +23,27 @@
                 <p id="perfilEmprego">
                     Analista de análise
                 </p>
-                <a>
+                <button
+                    type="button"
+                    id="botaoEditarPerfil"
+                    aria-expanded="false"
+                    aria-controls="painelEdicaoPerfil"
+                >
                     Editar perfil
-                </a>
+                </button>
             </aside>
+            <!--
             <section>
-                <a><img />Dados Pessoais</a>
-                <a><img />Minha carreira</a>
                 <a><img />Meus cursos</a>
                 <a><img />Meus eventos</a>
-                <a><img />Configurações</a>
             </section>
+            -->
         </header>
+
+        <section class="edicaoPerfil" id="secaoEdicaoPerfil" hidden>
+            <p class="mensagemFormulario" id="mensagemPerfil" role="status" hidden></p>
+            <article class="painelFormulario" id="painelEdicaoPerfil" hidden></article>
+        </section>
 
         <section class="indicadores">
             <aside>

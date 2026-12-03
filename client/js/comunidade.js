@@ -1,4 +1,4 @@
-import { formatar, buscarTodos } from "./global.js";
+import { formatar, buscarTodos, gestao } from "./global.js";
 import { rota } from "./rotas.js";
 
 const imagemPadrao = "../rsc/template.webp";
@@ -112,6 +112,15 @@ export const comunidade = {
         }
     },
 
+    gestao: {
+        __proto__: gestao.eventos,
+
+        async aoSalvar() {
+            delete comunidade.cache.eventos;
+            await comunidade.mostrar(comunidade.abaAtual);
+        }
+    },
+
     gerarCard({ inicial, titulo, linha1, linha2, imagem }) {
         const capa = imagem
             ? `<img src="${this.escapar(imagem)}" alt="">`
@@ -162,7 +171,7 @@ export const comunidade = {
             return;
         }
 
-        if (this.abaAtual !== nome) return;   // o usuário já trocou de aba
+        if (this.abaAtual !== nome) return;
 
         if (lista.length === 0) {
             this.aviso(aba, aba.vazio);
@@ -178,6 +187,7 @@ export const comunidade = {
     },
 
     async render() {
+        this.gestao.render();
         this.eventos();
         await this.mostrar(this.abaAtual);
     }

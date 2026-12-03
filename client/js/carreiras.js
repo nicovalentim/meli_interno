@@ -1,4 +1,4 @@
-import { formatar, buscarTodos } from "./global.js";
+import { formatar, buscarTodos, gestao, regioes, opcoesDe, capitalizar } from "./global.js";
 import { rota } from "./rotas.js";
 
 export const carreiras = {
@@ -6,11 +6,55 @@ export const carreiras = {
 
     filtroAtual: { regiao: "", parceiro: "", mes: "" },
 
+    gestao: {
+        __proto__: gestao,
+
+        nome: "vagas",
+        titulo: "Vagas de emprego",
+        descricao: "Vagas exibidas para usuários.",
+        singular: "vaga de emprego",
+        feminino: true,
+        destino: "Fica disponível para a página Carreiras.",
+        rota: rota.vagas,
+
+        nomeDe: (vaga) => vaga.titulo,
+
+        colunas() {
+            return [
+                { rotulo: "Título", valor: (vaga) => vaga.titulo },
+                { rotulo: "Área", valor: (vaga) => vaga.area ?? "" },
+                { rotulo: "Modalidade", valor: (vaga) => capitalizar(vaga.modalidade) },
+                { rotulo: "Situação", valor: (vaga) => capitalizar(vaga.status) },
+                { rotulo: "Região", valor: (vaga) => vaga.regiao ?? "" }
+            ];
+        },
+
+        async campos() {
+            return [
+                { nome: "titulo", rotulo: "Título da vaga", tipo: "texto", obrigatorio: true, tamanhoMaximo: 120 },
+                { nome: "area", rotulo: "Área", tipo: "texto", obrigatorio: true, tamanhoMaximo: 80, dica: "Ex.: Dados, Tecnologia, Operações" },
+                { nome: "local", rotulo: "Local", tipo: "texto", tamanhoMaximo: 200 },
+                {
+                    nome: "regiao", rotulo: "Região", tipo: "selecao",
+                    opcoes: [{ valor: "", texto: "Sem região" }, ...regioes.map(regiao => ({ valor: regiao, texto: regiao }))]
+                },
+                {
+                    nome: "modalidade", rotulo: "Modalidade", tipo: "selecao", obrigatorio: true, padrao: "presencial",
+                    opcoes: opcoesDe(["presencial", "híbrido", "remoto"])
+                },
+                {
+                    nome: "status", rotulo: "Situação", tipo: "selecao", obrigatorio: true, padrao: "aberta",
+                    opcoes: opcoesDe(["aberta", "encerrada"])
+                }
+            ];
+        }
+    },
+
     normalizar(texto) {
         return String(texto ?? "")
             .toLowerCase()
             .normalize("NFD")
-            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[̀-ͯ]/g, "")
             .trim();
     },
 
@@ -162,6 +206,7 @@ export const carreiras = {
     },
 
     async render() {
+        this.gestao.render();
         this.eventos();
         this.aviso("Carregando oportunidades...");
 
