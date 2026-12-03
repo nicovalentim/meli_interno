@@ -28,7 +28,7 @@ export const header = {
         const header = document.querySelector("header");
         if (header) {
             header.style.backgroundColor = `var(--${header.dataset.cor})`;
-            header.style.setProperty('--bg', `url("../rsc/imagens/${header.dataset.img}.png")`);
+            if (header.dataset.img) header.style.setProperty('--bg', `url("../rsc/imagens/${header.dataset.img}.png")`);
         }
 
     }
@@ -77,6 +77,7 @@ export const nav = {
                 navEl.classList.toggle("menuAberto", aberto);
                 botao.setAttribute("aria-expanded", String(aberto));
                 botao.setAttribute("aria-label", aberto ? "Fechar menu" : "Abrir menu");
+                if (aberto) document.dispatchEvent(new CustomEvent("menu:aberto", { detail: "hamburguer" }));
             };
 
             botao.addEventListener("click", () =>
@@ -91,6 +92,9 @@ export const nav = {
             });
             document.addEventListener("keydown", (e) => {
                 if (e.key === "Escape") alternar(false);
+            });
+            document.addEventListener("menu:aberto", (e) => {
+                if (e.detail !== "hamburguer") alternar(false);
             });
             window.matchMedia("(min-width: 1025px)").addEventListener("change", (e) => {
                 if (e.matches) alternar(false);

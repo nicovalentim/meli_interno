@@ -71,6 +71,10 @@ export const sessao = {
         banco.limpar();
     },
 
+    atualizarUsuario(campos) {
+        gravarStorage(chaveUsuario, JSON.stringify({ ...(this.usuario() ?? {}), ...campos }));
+    },
+
     definirPerfil(perfil) {
         if (!(perfil in perfisDisponiveis)) throw new Error(`Perfil inválido: ${perfil}`);
         gravarStorage(chavePerfil, perfil);

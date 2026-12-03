@@ -1,4 +1,5 @@
 # Tabelas do banco (SQLAlchemy).
+from datetime import date
 from sqlalchemy import Column, Integer, String, Date, ForeignKey
 from sqlalchemy.orm import relationship
 from .database import Base
@@ -49,3 +50,16 @@ class Usuario(Base):
     senha_hash = Column(String(300), nullable=False)
     perfil = Column(String(20), nullable=False)  # "admin" ou "user"
     imagem = Column(String(300))  # URL da imagem de perfil
+
+
+# NOVO: vagas de emprego (cadastradas na página Administrativo, mostradas na página Carreiras)
+class Vaga(Base):
+    __tablename__ = "vagas"
+    id = Column(Integer, primary_key=True, index=True)
+    titulo = Column(String(120), nullable=False)
+    area = Column(String(80))        # ex: Dados, Tecnologia, Operações
+    local = Column(String(200))
+    regiao = Column(String(80))
+    modalidade = Column(String(30), default="presencial")   # presencial, híbrido, remoto
+    status = Column(String(30), default="aberta")           # aberta, encerrada
+    data_publicacao = Column(Date, default=date.today)

@@ -15,6 +15,7 @@
 #     user@exemplo.com  / user123    -> perfil user  (só consulta; não vê a página Administrativo)
 #   Cursos e perfil (o que as páginas Desenvolvimento e Perfil leem; admin e user):
 #     GET /cursos            -> [{ id, titulo, modulos, tempo_conclusao (minutos), imagem }]
+#     POST /cursos           -> cadastra um curso (só admin; usado pela página Administrativo)
 #     GET /cursos/progresso  -> [{ curso_id, modulos_concluidos, ultimo_acesso }]  do perfil do header
 #     GET /perfil            -> { nome, emprego, imagem, eventos_atendidos, vagas_candidatadas }  idem
 #
@@ -60,7 +61,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import Column, Integer, String, Date, ForeignKey, UniqueConstraint, inspect, text
 from sqlalchemy.orm import Session
-from .. import models
+from .. import models, schemas
 from ..database import Base, engine, get_db, SessionLocal
 from ..auth import exige_perfil, perfil_atual, gerar_hash_senha
 
@@ -227,6 +228,20 @@ CURSOS = [
 ]
 
 
+# (titulo, area, local, regiao, modalidade, status, publicada ha quantos dias)
+VAGAS = [
+    ("Analista de Dados Jr", "Dados", "Osasco", "Sudeste", "híbrido", "aberta", 3),
+    ("Engenheiro de Software Pleno", "Tecnologia", "São Paulo", "Sudeste", "remoto", "aberta", 6),
+    ("Analista de Operações", "Operações", "Salvador", "Nordeste", "presencial", "aberta", 9),
+    ("Especialista de Marketing", "Marketing", "Porto Alegre", "Sul", "híbrido", "aberta", 14),
+    ("Analista de Atração de Talentos", "Pessoas", "Osasco", "Sudeste", "híbrido", "aberta", 18),
+    ("Product Designer", "Produto", "Online", None, "remoto", "aberta", 21),
+    ("Analista Logístico", "Operações", "Goiânia", "Centro-Oeste", "presencial", "aberta", 30),
+    ("Cientista de Dados Sr", "Dados", "Belo Horizonte", "Sudeste", "híbrido", "encerrada", 60),
+    ("Estágio em Tecnologia", "Tecnologia", "Manaus", "Norte", "presencial", "aberta", 2),
+]
+
+
 def progresso_de_teste(hoje: date):
     """Por perfil: (curso, modulos_concluidos, ultimo_acesso). Cada perfil testa uma situação diferente."""
     def d(dias):
@@ -279,6 +294,7 @@ def popular_banco(db: Session, limpar: bool = False) -> dict:
               "eventos": {"criados": 0, "ja_existiam": 0},
               "leads": {"criados": 0, "ja_existiam": 0},
               "cursos": {"criados": 0, "ja_existiam": 0},
+              "vagas": {"criados": 0, "ja_existiam": 0},
               "progresso": {"criados": 0, "ja_existiam": 0},
               "perfis": {"criados": 0, "ja_existiam": 0},
               "contas": {"criados": 0, "ja_existiam": 0}}
@@ -290,6 +306,7 @@ def popular_banco(db: Session, limpar: bool = False) -> dict:
                               "parceiros": db.query(models.Parceiro).delete(),
                               "progresso": db.query(TProgressoCurso).delete(),
                               "cursos": db.query(TCurso).delete(),
+                              "vagas": db.query(models.Vaga).delete(),
                               "perfis": db.query(TUsuario).delete(),
                               # só as contas de teste: contas reais não são apagadas
                               "contas": db.query(models.Usuario).filter(
@@ -350,6 +367,15 @@ def popular_banco(db: Session, limpar: bool = False) -> dict:
             resumo["cursos"]["criados"] += 1
         cursos[titulo] = curso
 
+    for titulo, area, local, regiao, modalidade, status, dias in VAGAS:
+        if db.query(models.Vaga).filter_by(titulo=titulo).first():
+            resumo["vagas"]["ja_existiam"] += 1
+        else:
+            db.add(models.Vaga(titulo=titulo, area=area, local=local, regiao=regiao, modalidade=modalidade,
+                               status=status, data_publicacao=date.today() - timedelta(days=dias)))
+            db.flush()
+            resumo["vagas"]["criados"] += 1
+
     for perfil, linhas in progresso_de_teste(date.today()).items():
         for titulo, concluidos, ultimo in linhas:
             curso = cursos[titulo]
@@ -403,10 +429,10 @@ def popular_ao_iniciar():
     try:
         r = popular_banco(db)
         criados = {tabela: r[tabela]["criados"] for tabela in
-                   ("parceiros", "eventos", "leads", "cursos", "progresso", "perfis", "contas")}
+                   ("parceiros", "eventos", "leads", "cursos", "vagas", "progresso", "perfis", "contas")}
         if any(criados.values()):
             print(f"Dados de teste gravados: {criados['parceiros']} parceiros, {criados['eventos']} eventos, "
-                  f"{criados['leads']} leads, {criados['cursos']} cursos, "
+                  f"{criados['leads']} leads, {criados['cursos']} cursos, {criados['vagas']} vagas, "
                   f"{criados['progresso']} registros de progresso, {criados['perfis']} perfis, "
                   f"{criados['contas']} contas de login.")
         else:
@@ -446,6 +472,18 @@ def listar_cursos(db: Session = Depends(get_db), _=Depends(perfil_atual)):
     return [{"id": c.id, "titulo": c.titulo, "modulos": c.modulos,
              "tempo_conclusao": c.tempo_conclusao, "imagem": c.imagem}
             for c in db.query(TCurso).order_by(TCurso.id).all()]
+
+
+@router.post("/cursos", response_model=schemas.CursoOut, status_code=201, tags=TAG_LEITURA)
+def criar_curso(dados: schemas.CursoIn, db: Session = Depends(get_db), _=Depends(exige_perfil("admin"))):
+    """Cadastra um curso (página Administrativo). Ele aparece na página Desenvolvimento no próximo carregamento."""
+    if db.query(TCurso).filter_by(titulo=dados.titulo).first():
+        raise HTTPException(409, "Curso já cadastrado")
+    curso = TCurso(**dados.model_dump())
+    db.add(curso)
+    db.commit()
+    db.refresh(curso)
+    return curso
 
 
 @router.get("/cursos/progresso", tags=TAG_LEITURA)

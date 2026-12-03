@@ -1,7 +1,46 @@
-import { cursos, formatar } from "./global.js";
+import { cursos, formatar, gestao } from "./global.js";
 import { grafico } from "./grafico.js";
+import { rota } from "./rotas.js";
 
 export const desenvolvimento = {
+    gestao: {
+        __proto__: gestao,
+
+        nome: "cursos",
+        titulo: "Cursos",
+        descricao: "Cursos exibidos na página Desenvolvimento.",
+        singular: "curso",
+        destino: "Aparece na página Desenvolvimento.",
+        rota: rota.cursos,
+
+        nomeDe: (curso) => curso.titulo,
+
+        colunas() {
+            return [
+                { rotulo: "Título", valor: (curso) => curso.titulo },
+                { rotulo: "Módulos", valor: (curso) => curso.modulos },
+                { rotulo: "Duração", valor: (curso) => formatar.duracao(curso.tempoConclusao) }
+            ];
+        },
+
+        async campos() {
+            return [
+                { nome: "titulo", rotulo: "Título", tipo: "texto", obrigatorio: true, tamanhoMaximo: 120 },
+                { nome: "modulos", rotulo: "Quantidade de módulos", tipo: "numero", obrigatorio: true, minimo: 1 },
+                { nome: "tempoConclusao", rotulo: "Tempo de conclusão (minutos)", tipo: "numero", obrigatorio: true, minimo: 1 },
+                {
+                    nome: "imagem", rotulo: "Imagem", tipo: "texto", tamanhoMaximo: 300,
+                    dica: "Opcional. URL ou caminho, ex.: /rsc/imagens/desenvolvimento.png"
+                }
+            ];
+        },
+
+        async aoSalvar() {
+            cursos.limparCache();
+            await desenvolvimento.mostrar();
+        }
+    },
+
     escapar(texto) {
         return String(texto ?? "")
             .replace(/&/g, "&amp;")
@@ -107,16 +146,10 @@ export const desenvolvimento = {
         window.location.href = cursos.url({ id });
     },
 
-    async render() {
+    emAndamento: null,
+
+    async mostrar() {
         const main = document.querySelector("main");
-        if (!main || !document.getElementById("destaqueTitulo")) return;
-
-        grafico.preparar();
-
-        main.addEventListener("click", (e) => {
-            const botao = e.target.closest("button[data-curso]");
-            if (botao) this.abrir(botao.dataset.curso);
-        });
 
         let lista;
         try {
@@ -125,21 +158,37 @@ export const desenvolvimento = {
             console.error("Erro ao buscar cursos: ", erro);
             this.escrever("destaqueTitulo", "Não foi possível carregar seus cursos");
             this.escrever("destaqueProgresso", "Tente novamente em instantes.");
+            main.querySelectorAll("#avisoCursos").forEach(el => el.remove());
             main.insertAdjacentHTML("beforeend", `<p id="avisoCursos">Não foi possível carregar os cursos agora.</p>`);
             this.desenharProgresso(null);
             return;
         }
 
-        const emAndamento = this.destaque(lista);
-        this.proximos(lista, emAndamento);
+        this.emAndamento = this.destaque(lista);
+        this.proximos(lista, this.emAndamento);
         this.cards(lista, main);
-        this.desenharProgresso(emAndamento);
+        this.desenharProgresso(this.emAndamento);
+    },
+
+    async render() {
+        const main = document.querySelector("main");
+        if (!main || !document.getElementById("destaqueTitulo")) return;
+
+        this.gestao.render();
+        grafico.preparar();
+
+        main.addEventListener("click", (e) => {
+            const botao = e.target.closest("button[data-curso]");
+            if (botao) this.abrir(botao.dataset.curso);
+        });
 
         let timer;
         window.addEventListener("resize", () => {
             clearTimeout(timer);
-            timer = setTimeout(() => this.desenharProgresso(emAndamento), 100);
+            timer = setTimeout(() => this.desenharProgresso(this.emAndamento), 100);
         });
+
+        await this.mostrar();
     }
 };
 

@@ -4,7 +4,7 @@ import { rota } from "./rotas.js";
 
             // TEMPORÁRIO: true = abre todas as páginas sem login, já "logado" com o perfil abaixo.
             // Voltar para false antes de publicar (a sessão de teste é apagada sozinha).
-            const modoTeste = true;
+            const modoTeste = false;
             const perfilModoTeste = "admin"; // "admin" abre tudo; "user" simula o usuário comum
             const emailModoTeste = "modoteste@local";
 
@@ -90,7 +90,7 @@ export const cursos = {
         cursosEmMemoria ??= (async () => {
             const [lista, progresso] = await Promise.all([
                 listaOuVaziaSeNaoExiste(rota.cursos),
-                listaOuVaziaSeNaoExiste(rota.cursosProgresso).catch(() => [])   // sem progresso a lista ainda aparece
+                listaOuVaziaSeNaoExiste(rota.cursosProgresso).catch(() => [])
             ]);
             const porCurso = new Map(progresso.map(p => [Number(p.cursoId), p]));
 
@@ -125,6 +125,10 @@ export const cursos = {
         )[0];
     },
 
+    limparCache() {
+        cursosEmMemoria = null;
+    },
+
     url: (curso) => `../html/curso.html?id=${encodeURIComponent(curso.id)}`
 };
 
@@ -141,7 +145,7 @@ const paginaLogin = "login";
 function semAcento(texto) {
     return String(texto ?? "")
         .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[̀-ͯ]/g, "")
         .toLowerCase()
         .trim();
 }
@@ -214,8 +218,7 @@ export const acesso = {
     }
 };
 
-
-function escapar(texto) {
+export function escapar(texto) {
     return String(texto ?? "")
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
@@ -224,36 +227,584 @@ function escapar(texto) {
         .replace(/'/g, "&#39;");
 }
 
+export function capitalizar(texto) {
+    const valor = String(texto ?? "");
+    return valor.charAt(0).toUpperCase() + valor.slice(1);
+}
+
+const tiposDeInput = { texto: "text", numero: "number", data: "date" };
+
+function normalizarValor(campo, valor) {
+    const texto = String(valor ?? "").trim();
+    if (texto === "") return null;
+    return campo.tipo === "numero" || campo.inteiro ? Number(texto) : texto;
+}
+
+export const formulario = {
+    idCampo(prefixo, campo) {
+        return `${prefixo}${capitalizar(campo.nome)}`;
+    },
+
+    idErro(prefixo, campo) {
+        return `${this.idCampo(prefixo, campo)}Erro`;
+    },
+
+    gerarControle(prefixo, campo, valor) {
+        const id = this.idCampo(prefixo, campo);
+        const atual = valor ?? campo.padrao ?? "";
+        const descrito = `aria-describedby="${this.idErro(prefixo, campo)}"`;
+
+        if (campo.tipo === "selecao") {
+            const opcoes = [...campo.opcoes];
+            if (atual !== "" && !opcoes.some(opcao => String(opcao.valor) === String(atual))) {
+                opcoes.push({ valor: atual, texto: String(atual) });
+            }
+            const html = opcoes
+                .map(opcao => `<option value="${escapar(opcao.valor)}"${String(opcao.valor) === String(atual) ? " selected" : ""}>${escapar(opcao.texto)}</option>`)
+                .join("");
+            return `<select id="${id}" name="${escapar(campo.nome)}" ${descrito}>${html}</select>`;
+        }
+
+        const atributos = [
+            `type="${tiposDeInput[campo.tipo] ?? "text"}"`,
+            `id="${id}"`,
+            `name="${escapar(campo.nome)}"`,
+            descrito,
+            atual !== "" ? `value="${escapar(atual)}"` : "",
+            campo.minimo !== undefined ? `min="${campo.minimo}" step="1"` : "",
+            campo.tamanhoMaximo ? `maxlength="${campo.tamanhoMaximo}"` : "",
+            campo.obrigatorio ? "required" : ""
+        ].filter(Boolean).join(" ");
+        return `<input ${atributos} />`;
+    },
+
+    gerarCampo(prefixo, campo, valor) {
+        return `
+            <div class="campoFormulario">
+                <label for="${this.idCampo(prefixo, campo)}">${escapar(campo.rotulo)}${campo.obrigatorio ? " *" : ""}</label>
+                ${this.gerarControle(prefixo, campo, valor)}
+                ${campo.dica ? `<small class="dicaFormulario">${escapar(campo.dica)}</small>` : ""}
+                <p class="erroFormulario" id="${this.idErro(prefixo, campo)}" role="alert" hidden></p>
+            </div>`;
+    },
+
+    gerar({ prefixo, titulo, descricao = "", campos, valores = {}, rotuloEnviar = "Salvar", cancelavel = false }) {
+        return `
+            <form id="${prefixo}Formulario" class="formulario" novalidate>
+                <h3>${escapar(titulo)}</h3>
+                <p class="descricaoFormulario">${escapar(descricao)} Campos com * são obrigatórios.</p>
+                <div class="camposFormulario">${campos.map(campo => this.gerarCampo(prefixo, campo, valores[campo.nome])).join("")}</div>
+                <p class="mensagemFormulario" role="status" hidden></p>
+                <div class="botoesFormulario">
+                    <button type="submit" class="botaoEnviar">${escapar(rotuloEnviar)}</button>
+                    ${cancelavel ? `<button type="button" class="botaoCancelar">Cancelar</button>` : ""}
+                </div>
+            </form>`;
+    },
+
+    ler(form, campos) {
+        return Object.fromEntries(
+            campos.map(campo => [campo.nome, normalizarValor(campo, form.elements[campo.nome]?.value)])
+        );
+    },
+
+    validar(campos, valores) {
+        const erros = {};
+
+        campos.forEach(campo => {
+            const valor = valores[campo.nome];
+
+            if (valor === null) {
+                if (campo.obrigatorio) erros[campo.nome] = "Preencha este campo.";
+                return;
+            }
+            if (campo.tipo === "numero") {
+                if (!Number.isInteger(valor)) erros[campo.nome] = "Informe um número inteiro.";
+                else if (campo.minimo !== undefined && valor < campo.minimo) erros[campo.nome] = `O valor mínimo é ${campo.minimo}.`;
+            }
+            if (campo.tamanhoMaximo && String(valor).length > campo.tamanhoMaximo) {
+                erros[campo.nome] = `Use no máximo ${campo.tamanhoMaximo} caracteres.`;
+            }
+        });
+
+        return erros;
+    },
+
+    mostrarErros(prefixo, campos, erros) {
+        campos.forEach(campo => {
+            const erro = document.getElementById(this.idErro(prefixo, campo));
+            if (erro) {
+                erro.textContent = erros[campo.nome] ?? "";
+                erro.hidden = !erros[campo.nome];
+            }
+            document.getElementById(this.idCampo(prefixo, campo))?.setAttribute("aria-invalid", String(Boolean(erros[campo.nome])));
+        });
+
+        const primeiro = campos.find(campo => erros[campo.nome]);
+        if (primeiro) document.getElementById(this.idCampo(prefixo, primeiro))?.focus();
+        return Boolean(primeiro);
+    },
+
+    mensagem(form, texto, tipo = "") {
+        const elemento = form.querySelector(".mensagemFormulario");
+        if (!elemento) return;
+        elemento.textContent = texto;
+        elemento.dataset.tipo = tipo;
+        elemento.hidden = !texto;
+    },
+
+    alterados(campos, valores, original = {}) {
+        return Object.fromEntries(
+            campos
+                .filter(campo => valores[campo.nome] !== normalizarValor(campo, original[campo.nome]))
+                .map(campo => [campo.nome, valores[campo.nome]])
+        );
+    }
+};
+
+export const regioes = ["Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"];
+
+export function opcoesDe(valores) {
+    return valores.map(valor => ({ valor, texto: capitalizar(valor) }));
+}
+
+export const gestao = {
+    nome: "",
+    titulo: "",
+    descricao: "",
+    singular: "",
+    feminino: false,
+    destino: "",
+    rota: "",
+
+    elemento: null,
+    itens: null,
+    erroDeCarga: false,
+    camposAtuais: [],
+    itemEmEdicao: null,
+    pedido: 0,
+
+    async campos() {
+        throw new Error(`${this.nome}: implemente campos()`);
+    },
+
+    colunas() {
+        throw new Error(`${this.nome}: implemente colunas()`);
+    },
+
+    nomeDe(item) {
+        return item.titulo ?? item.nome ?? "";
+    },
+
+    permitido() {
+        return sessao.ehAdmin();
+    },
+
+    sufixo() {
+        return this.feminino ? "a" : "o";
+    },
+
+    textoNovo() {
+        return `Nov${this.sufixo()} ${this.singular}`;
+    },
+
+    textoEdicao() {
+        return `Editar ${this.singular}`;
+    },
+
+    textoCriado(item) {
+        return `${capitalizar(this.singular)} "${this.nomeDe(item)}" cadastrad${this.sufixo()}.`;
+    },
+
+    textoEditado(item) {
+        return `${capitalizar(this.singular)} "${this.nomeDe(item)}" atualizad${this.sufixo()}.`;
+    },
+
+    prefixo() {
+        return `gestao${capitalizar(this.nome)}`;
+    },
+
+    ref(seletor) {
+        return this.elemento.querySelector(seletor);
+    },
+
+    esqueleto() {
+        const prefixo = this.prefixo();
+        const cabecalho = this.colunas()
+            .map(coluna => `<th scope="col">${escapar(coluna.rotulo)}</th>`)
+            .join("");
+
+        return `
+            <div class="cabecalhoGestao">
+                <div>
+                    <h3>${escapar(this.titulo)}</h3>
+                    <p class="descricaoGestao">${escapar(this.descricao)}</p>
+                </div>
+                <button type="button" class="botaoSeta" aria-expanded="false" aria-controls="${prefixo}Corpo"
+                    aria-label="Mostrar o gerenciamento de ${escapar(this.titulo.toLowerCase())}"
+                    title="Mostrar o gerenciamento de ${escapar(this.titulo.toLowerCase())}"><span class="seta" aria-hidden="true"></span></button>
+            </div>
+            <div class="corpoGestao" id="${prefixo}Corpo" hidden>
+                <div class="barraGestao">
+                    <input class="buscaTabela" type="search" placeholder="Buscar ${escapar(this.singular)}" aria-label="Buscar ${escapar(this.singular)}" />
+                    <button type="button" class="botaoMais" aria-expanded="false" aria-controls="${prefixo}PainelFormulario"
+                        aria-label="Adicionar ${escapar(this.singular)}" title="Adicionar ${escapar(this.singular)}">+</button>
+                </div>
+                <p class="mensagemGestao mensagemFormulario" role="status" hidden></p>
+                <div class="areaFormulario" id="${prefixo}PainelFormulario" hidden></div>
+                <div class="tabelaRolagem">
+                    <table>
+                        <thead><tr>${cabecalho}<th scope="col">Ações</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <p class="avisoTabela" role="status" hidden></p>
+                <p class="contadorTabela"></p>
+            </div>`;
+    },
+
+    alternarCorpo() {
+        const corpo = this.ref(".corpoGestao");
+        const seta = this.ref(".botaoSeta");
+        const abrir = corpo.hidden;
+        const rotulo = `${abrir ? "Esconder" : "Mostrar"} o gerenciamento de ${this.titulo.toLowerCase()}`;
+
+        corpo.hidden = !abrir;
+        seta.setAttribute("aria-expanded", String(abrir));
+        seta.setAttribute("aria-label", rotulo);
+        seta.title = rotulo;
+    },
+
+    async carregar() {
+        return buscarTodos(this.rota);
+    },
+
+    async recarregar() {
+        try {
+            this.itens = await this.carregar();
+            this.erroDeCarga = false;
+        } catch (erro) {
+            console.error(`Erro ao buscar "${this.nome}": `, erro);
+            this.itens = null;
+            this.erroDeCarga = true;
+        }
+        this.desenharLista();
+    },
+
+    avisar(texto) {
+        const aviso = this.ref(".avisoTabela");
+        aviso.textContent = texto;
+        aviso.hidden = !texto;
+    },
+
+    gerarLinha(item, colunas) {
+        const celulas = colunas.map(coluna => `<td>${escapar(coluna.valor(item))}</td>`).join("");
+        const nome = escapar(this.nomeDe(item));
+        const emEdicao = this.itemEmEdicao?.id === item.id ? ` class="emEdicao"` : "";
+
+        return `
+            <tr${emEdicao}>
+                ${celulas}
+                <td><button type="button" class="botaoEditar" data-id="${escapar(item.id)}"
+                    aria-label="Editar ${escapar(this.singular)} ${nome}">Editar</button></td>
+            </tr>`;
+    },
+
+    desenharLista() {
+        const corpo = this.ref("tbody");
+        const contador = this.ref(".contadorTabela");
+
+        if (this.itens === null) {
+            corpo.innerHTML = "";
+            contador.textContent = "";
+            this.avisar(this.erroDeCarga ? "Não foi possível carregar os dados agora." : "Carregando...");
+            return;
+        }
+
+        const colunas = this.colunas();
+        const busca = semAcento(this.ref(".buscaTabela").value);
+        const visiveis = this.itens.filter(item =>
+            !busca || semAcento(colunas.map(coluna => coluna.valor(item)).join(" ")).includes(busca)
+        );
+
+        corpo.innerHTML = visiveis.map(item => this.gerarLinha(item, colunas)).join("");
+        contador.textContent = this.itens.length ? `Exibindo ${visiveis.length} de ${this.itens.length}` : "";
+
+        if (this.itens.length === 0) this.avisar(`Nenhum ${this.singular} cadastrado.`);
+        else if (visiveis.length === 0) this.avisar("Nenum resultado para a busca.");
+        else this.avisar("");
+    },
+
+    mensagem(texto, tipo = "aviso") {
+        const mensagem = this.ref(".mensagemGestao");
+        mensagem.textContent = texto;
+        mensagem.dataset.tipo = tipo;
+        mensagem.hidden = !texto;
+    },
+
+    async abrirFormulario(item = null) {
+        const pedido = ++this.pedido;
+        const campos = await this.campos();
+        if (pedido !== this.pedido) return;
+
+        this.mensagem("");
+        this.camposAtuais = campos;
+        this.itemEmEdicao = item;
+
+        const area = this.ref(".areaFormulario");
+        area.innerHTML = formulario.gerar({
+            prefixo: this.prefixo(),
+            titulo: item ? `${this.textoEdicao()}: ${this.nomeDe(item)}` : this.textoNovo(),
+            descricao: this.destino,
+            campos,
+            valores: item ?? {},
+            rotuloEnviar: item ? "Salvar alterações" : "Cadastrar",
+            cancelavel: true
+        });
+
+        const form = area.querySelector("form");
+        form.addEventListener("submit", (evento) => this.enviar(evento));
+        form.querySelector(".botaoCancelar").addEventListener("click", () => this.fecharFormulario());
+
+        area.hidden = false;
+        this.ref(".botaoMais").setAttribute("aria-expanded", "true");
+        this.desenharLista();
+        form.elements[campos[0].nome]?.focus();
+    },
+
+    fecharFormulario() {
+        this.pedido++;
+        const idEditado = this.itemEmEdicao?.id;
+        this.itemEmEdicao = null;
+
+        const area = this.ref(".areaFormulario");
+        area.hidden = true;
+        area.innerHTML = "";
+
+        const botaoMais = this.ref(".botaoMais");
+        botaoMais.setAttribute("aria-expanded", "false");
+        this.desenharLista();
+
+        const botaoEditar = idEditado === undefined ? null : this.ref(`.botaoEditar[data-id="${idEditado}"]`);
+        (botaoEditar ?? botaoMais).focus();
+    },
+
+    alternarFormulario() {
+        if (this.ref(".areaFormulario").hidden) this.abrirFormulario();
+        else this.fecharFormulario();
+    },
+
+    async criar(valores) {
+        const corpo = Object.fromEntries(Object.entries(valores).filter(([, valor]) => valor !== null));
+        return banco.enviar("POST", this.rota, corpo);
+    },
+
+    async editar(item, valores) {
+        const mudancas = formulario.alterados(this.camposAtuais, valores, item);
+        if (Object.keys(mudancas).length === 0) return null;
+
+        const resposta = await banco.enviar("PATCH", `${this.rota}/${encodeURIComponent(item.id)}`, mudancas);
+        return { ...item, ...mudancas, ...(resposta ?? {}) };
+    },
+
+    mensagemDeErro(erro, acao) {
+        if (!(erro instanceof ApiErro)) return `Não foi possível ${acao}. Tente novamente.`;
+        if (erro.status === 0) return "Não foi possível conectar ao servidor.";
+        if (erro.semPermissao) return `Seu perfil não tem permissão para ${acao}.`;
+        if (erro.status === 405 || (erro.naoEncontrado && erro.message === "Not Found")) {
+            const rota = acao === "editar" ? `PATCH ${this.rota}/{id}` : `POST ${this.rota}`;
+            return `O servidor ainda não tem a rota para ${acao} ${this.singular} (${rota}).`;
+        }
+        return erro.message;
+    },
+
+    async enviar(evento) {
+        evento.preventDefault();
+
+        const form = evento.currentTarget;
+        const botao = form.querySelector(".botaoEnviar");
+        const editando = this.itemEmEdicao;
+
+        formulario.mensagem(form, "");
+        const valores = formulario.ler(form, this.camposAtuais);
+        const erros = formulario.validar(this.camposAtuais, valores);
+        if (formulario.mostrarErros(this.prefixo(), this.camposAtuais, erros)) return;
+
+        botao.disabled = true;
+        try {
+            const salvo = editando ? await this.editar(editando, valores) : await this.criar(valores);
+            await this.depoisDeSalvar(salvo, editando);
+        } catch (erro) {
+            formulario.mensagem(form, this.mensagemDeErro(erro, editando ? "editar" : "cadastrar"), "erro");
+            botao.disabled = false;
+        }
+    },
+
+    async depoisDeSalvar(salvo, editando) {
+        this.fecharFormulario();
+
+        if (salvo === null) {
+            this.mensagem("Nenhuma alteração para salvar.");
+            return;
+        }
+
+        this.mensagem(editando ? this.textoEditado(salvo) : this.textoCriado(salvo), "sucesso");
+        await this.recarregar();
+        await this.aoSalvar(salvo, editando);
+    },
+
+    async aoSalvar() { },
+
+    render() {
+        this.elemento = document.querySelector(`[data-gestao="${this.nome}"]`);
+        if (!this.elemento || !this.permitido()) return;
+
+        this.elemento.innerHTML = `<article class="painelGestao">${this.esqueleto()}</article>`;
+        this.elemento.hidden = false;
+
+        this.ref(".botaoSeta").addEventListener("click", () => this.alternarCorpo());
+        this.ref(".botaoMais").addEventListener("click", () => this.alternarFormulario());
+        this.ref(".buscaTabela").addEventListener("input", () => this.desenharLista());
+        this.ref("tbody").addEventListener("click", (evento) => {
+            const botao = evento.target.closest("button[data-id]");
+            const item = botao && this.itens?.find(i => String(i.id) === botao.dataset.id);
+            if (item) this.abrirFormulario(item);
+        });
+
+        this.desenharLista();
+        this.recarregar();
+    }
+};
+
+gestao.eventos = {
+    __proto__: gestao,
+
+    nome: "eventos",
+    titulo: "Eventos",
+    descricao: "Eventos das páginas Comunidade, Carreiras e Home.",
+    singular: "evento",
+    destino: "Aparece nas páginas Comunidade, Carreiras e Home (conforme o status e a data).",
+    rota: rota.eventos,
+
+    parceiros: [],
+
+    async carregar() {
+        const [eventos, parceiros] = await Promise.all([
+            super.carregar(),
+            buscarTodos(rota.parceiros).catch(() => [])
+        ]);
+        this.parceiros = parceiros;
+        return eventos;
+    },
+
+    nomeDe: (evento) => evento.nome,
+
+    colunas() {
+        const nomeDoParceiro = (evento) => this.parceiros.find(parceiro => parceiro.id === evento.parceiroId)?.nome ?? "";
+
+        return [
+            { rotulo: "Nome", valor: (evento) => evento.nome },
+            { rotulo: "Data", valor: (evento) => formatar.data(evento.data) },
+            { rotulo: "Status", valor: (evento) => formatar.status(evento.status) },
+            { rotulo: "Vagas", valor: (evento) => evento.vagas },
+            { rotulo: "Parceiro", valor: nomeDoParceiro },
+            { rotulo: "Região", valor: (evento) => evento.regiao ?? "" }
+        ];
+    },
+
+    async campos() {
+        return [
+            { nome: "nome", rotulo: "Nome do evento", tipo: "texto", obrigatorio: true, tamanhoMaximo: 120 },
+            { nome: "data", rotulo: "Data", tipo: "data", obrigatorio: true },
+            { nome: "local", rotulo: "Local", tipo: "texto", tamanhoMaximo: 200 },
+            {
+                nome: "regiao", rotulo: "Região", tipo: "selecao",
+                opcoes: [{ valor: "", texto: "Sem região" }, ...regioes.map(regiao => ({ valor: regiao, texto: regiao }))]
+            },
+            { nome: "vagas", rotulo: "Vagas no evento", tipo: "numero", obrigatorio: true, minimo: 0, padrao: 0 },
+            {
+                nome: "status", rotulo: "Status", tipo: "selecao", obrigatorio: true, padrao: "planejado",
+                opcoes: opcoesDe(["planejado", "realizado", "cancelado"])
+            },
+            { nome: "responsavel", rotulo: "Responsável", tipo: "texto", tamanhoMaximo: 80 },
+            {
+                nome: "parceiroId", rotulo: "Parceiro", tipo: "selecao", inteiro: true,
+                opcoes: [
+                    { valor: "", texto: "Sem parceiro" },
+                    ...this.parceiros.map(parceiro => ({ valor: String(parceiro.id), texto: parceiro.nome }))
+                ]
+            },
+            {
+                nome: "imagem", rotulo: "Imagem", tipo: "texto", tamanhoMaximo: 300,
+                dica: "Opcional. URL ou caminho, ex.: /rsc/imagens/eventos.png"
+            }
+        ];
+    }
+};
+
+const avatarPadrao = "../rsc/icones/avatar.png";
+
 export const menuUsuario = {
     menu: null,
     link: null,
+    avatar: null,
+    larguraAnterior: 0,
 
     montar() {
-        const avatar = document.getElementById("avatar");
-        this.link = avatar?.closest("a") ?? null;
+        this.avatar = document.getElementById("avatar");
+        this.link = this.avatar?.closest("a") ?? null;
         if (!this.link || this.menu) return;
-
-        const usuario = sessao.usuario();
-        if (usuario?.imagem) avatar.src = usuario.imagem;
-
-        this.link.setAttribute("aria-haspopup", "menu");
-        this.link.setAttribute("aria-expanded", "false");
 
         this.menu = document.createElement("div");
         this.menu.id = "menuUsuario";
         this.menu.setAttribute("role", "menu");
         this.menu.hidden = true;
         this.menu.innerHTML = `
-            <p>${escapar(usuario?.nome ?? "")}<small>${escapar(sessao.rotuloPerfil())}</small></p>
+            <p><span id="menuUsuarioNome"></span><small id="menuUsuarioPerfil"></small></p>
             <a href="../html/perfil.html" role="menuitem">Ver perfil</a>
             <button type="button" id="botaoSair" role="menuitem">Sair</button>`;
         document.body.append(this.menu);
 
+        this.link.setAttribute("role", "button");
+        this.link.setAttribute("aria-haspopup", "menu");
+        this.link.setAttribute("aria-controls", this.menu.id);
+        this.link.setAttribute("aria-expanded", "false");
+
+        this.atualizar();
+        this.ligarEventos();
+    },
+
+    atualizar() {
+        if (!this.menu) return;
+
+        const usuario = sessao.usuario();
+        this.menu.querySelector("#menuUsuarioNome").textContent = usuario?.nome ?? "";
+        this.menu.querySelector("#menuUsuarioPerfil").textContent = sessao.rotuloPerfil();
+
+        this.avatar.onerror = () => {
+            this.avatar.onerror = null;
+            this.avatar.src = avatarPadrao;
+        };
+        this.avatar.src = usuario?.imagem || avatarPadrao;
+    },
+
+    ligarEventos() {
+        this.larguraAnterior = document.documentElement.clientWidth;
+
         this.link.addEventListener("click", (e) => {
             e.preventDefault();
-            this.alternar();
+            this.alternar(e.detail === 0);
         });
+        this.link.addEventListener("keydown", (e) => {
+            if (e.key === " " || e.key === "ArrowDown") {
+                e.preventDefault();
+                this.abrir(true);
+            }
+        });
+
+        this.menu.addEventListener("keydown", (e) => this.teclado(e));
         this.menu.querySelector("#botaoSair").addEventListener("click", () => this.sair());
+        this.menu.querySelector("a").addEventListener("click", () => this.fechar());
 
         document.addEventListener("click", (e) => {
             if (!this.menu.hidden && !this.menu.contains(e.target) && !this.link.contains(e.target)) this.fechar();
@@ -264,24 +815,65 @@ export const menuUsuario = {
                 this.link.focus();
             }
         });
-        window.addEventListener("resize", () => this.fechar());
+
+        document.addEventListener("menu:aberto", (e) => {
+            if (e.detail !== "usuario") this.fechar();
+        });
+
+        window.addEventListener("resize", () => {
+            const largura = document.documentElement.clientWidth;
+            if (largura === this.larguraAnterior) return;
+
+            this.larguraAnterior = largura;
+            if (!this.menu.hidden) this.posicionar();
+        });
     },
 
-    alternar() {
-        if (this.menu.hidden) this.abrir();
+    itens() {
+        return [...this.menu.querySelectorAll("[role=menuitem]")];
+    },
+
+    teclado(e) {
+        const itens = this.itens();
+        const atual = itens.indexOf(document.activeElement);
+
+        const destino = {
+            ArrowDown: itens[(atual + 1) % itens.length],
+            ArrowUp: itens[(atual - 1 + itens.length) % itens.length],
+            Home: itens[0],
+            End: itens[itens.length - 1]
+        }[e.key];
+
+        if (destino) {
+            e.preventDefault();
+            destino.focus();
+        } else if (e.key === "Tab") {
+            this.fechar();
+        }
+    },
+
+    alternar(focarNoMenu = false) {
+        if (this.menu.hidden) this.abrir(focarNoMenu);
         else this.fechar();
     },
 
-    abrir() {
+    posicionar() {
         const caixa = this.link.getBoundingClientRect();
         this.menu.style.top = `${caixa.bottom + window.scrollY + 8}px`;
         this.menu.style.right = `${document.documentElement.clientWidth - caixa.right}px`;
+    },
+
+    abrir(focarNoMenu = false) {
+        document.dispatchEvent(new CustomEvent("menu:aberto", { detail: "usuario" }));
+
+        this.posicionar();
         this.menu.hidden = false;
         this.link.setAttribute("aria-expanded", "true");
+        if (focarNoMenu) this.itens()[0]?.focus();
     },
 
     fechar() {
-        if (!this.menu) return;
+        if (!this.menu || this.menu.hidden) return;
         this.menu.hidden = true;
         this.link.setAttribute("aria-expanded", "false");
     },
@@ -292,23 +884,21 @@ export const menuUsuario = {
     }
 };
 
-        // PARTE DE TESTE TEMPORÁRIA PARA TESTAR LAYOUTS
-        function aplicarModoTeste() {
-            const sessaoDeTeste = sessao.usuario()?.email === emailModoTeste;
+            function aplicarModoTeste() {
+                const sessaoDeTeste = sessao.usuario()?.email === emailModoTeste;
 
-            if (!modoTeste) {
-                if (sessaoDeTeste) sessao.sair();
-                return;
+                if (!modoTeste) {
+                    if (sessaoDeTeste) sessao.sair();
+                    return;
+                }
+
+                console.warn(`MODO DE TESTE ativo (global.js): páginas abertas sem login, perfil "${perfilModoTeste}".`);
+                if (!sessao.logado() || (sessaoDeTeste && sessao.perfil() !== perfilModoTeste)) {
+                    sessao.entrar({ perfil: perfilModoTeste, nome: "Modo de teste", email: emailModoTeste, imagem: null });
+                }
             }
-
-            console.warn(`MODO DE TESTE ativo (global.js): páginas abertas sem login, perfil "${perfilModoTeste}".`);
-            if (!sessao.logado() || (sessaoDeTeste && sessao.perfil() !== perfilModoTeste)) {
-                sessao.entrar({ perfil: perfilModoTeste, nome: "Modo de teste", email: emailModoTeste, imagem: null });
-            }
-        }
-
-        aplicarModoTeste();
-acesso.protegerPagina();
+            aplicarModoTeste();
+            acesso.protegerPagina();
 
 footer.render();
 header.render();

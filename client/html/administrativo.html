@@ -16,49 +16,137 @@
             data-cor="shops"
         >
             <h1>
-                Título temporário
+                Administração
             </h1>
             <p>
-                Falta texto para essa página
+                Indicadores e usuários do portal.
             </p>
         </header>
 
-        <hr />
-
         <main class="administrativo">
 
-            <section>
-                <h2>Eventos por status</h2>
-                <canvas class="grafico"
-                    data-grafico1="eventos"
-                    data-grafico2="status"
-                    data-tipo="rosca"></canvas>
+            <section class="areaAdmin">
+                <h2>Visão geral</h2>
+                <div class="indicadores" id="indicadores"></div>
             </section>
 
-            <section>
-                <h2>Eventos por parceiro</h2>
-                <canvas class="grafico"
-                    data-grafico1="eventos"
-                    data-grafico2="parceiro"
-                    data-tipo="pizza"></canvas>
+            <section class="areaAdmin">
+                <h2>Comunidade e eventos</h2>
+                <div class="painelGrade">
+                    <article class="painel">
+                        <h3>Eventos por status</h3>
+                        <canvas class="grafico" role="img" aria-label="Eventos por status"
+                            data-grafico1="eventos"
+                            data-grafico2="status"
+                            data-tipo="rosca"></canvas>
+                    </article>
+                    <article class="painel">
+                        <h3>Eventos por parceiro</h3>
+                        <canvas class="grafico" role="img" aria-label="Eventos por parceiro"
+                            data-grafico1="eventos"
+                            data-grafico2="parceiro"
+                            data-tipo="pizza"></canvas>
+                    </article>
+                    <article class="painel">
+                        <h3>Cobertura por região</h3>
+                        <canvas class="grafico" role="img" aria-label="Cobertura de eventos por região"
+                            data-grafico1="cobertura"
+                            data-grafico2="regiao"
+                            data-tipo="barra"
+                        data-rotacao="45"></canvas>
+                    </article>
+                    <article class="painel">
+                        <h3>Eventos por mês</h3>
+                        <canvas class="grafico" role="img" aria-label="Eventos por mês"
+                            data-grafico1="eventos"
+                            data-grafico2="mes"
+                            data-tipo="linha"
+                        data-rotacao="45"></canvas>
+                    </article>
+                    <article class="painel">
+                        <h3>Leads por evento</h3>
+                        <canvas class="grafico" role="img" aria-label="Leads captados por evento"
+                            data-grafico1="leads"
+                            data-grafico2="evento"
+                            data-tipo="barra"
+                        data-rotacao="45"></canvas>
+                    </article>
+                </div>
             </section>
 
-            <section>
-                <h2>Cobertura por região</h2>
-                <canvas class="grafico"
-                    data-grafico1="cobertura"
-                    data-grafico2="regiao"
-                    data-tipo="barra"
-                    data-rotacao="45"></canvas>
+            <section class="areaAdmin">
+                <h2>Carreiras</h2>
+                <div class="painelGrade">
+                    <article class="painel">
+                        <h3>Vagas de emprego abertas por área</h3>
+                        <canvas class="grafico" role="img" aria-label="Vagas de emprego abertas por área"
+                            data-grafico1="vagas"
+                            data-grafico2="area"
+                            data-tipo="barra"
+                        data-rotacao="45"></canvas>
+                    </article>
+                    <article class="painel">
+                        <h3>Vagas de emprego abertas por modalidade</h3>
+                        <canvas class="grafico" role="img" aria-label="Vagas de emprego abertas por modalidade"
+                            data-grafico1="vagas"
+                            data-grafico2="modalidade"
+                            data-tipo="rosca"></canvas>
+                    </article>
+                    <article class="painel">
+                        <h3>Vagas em eventos por região</h3>
+                        <canvas class="grafico" role="img" aria-label="Vagas oferecidas nos eventos por região"
+                            data-grafico1="eventos"
+                            data-grafico2="vagas"
+                            data-tipo="barra"
+                        data-rotacao="45"></canvas>
+                    </article>
+                </div>
             </section>
 
-            <section>
-                <h2>Eventos por mês</h2>
-                <canvas class="grafico"
-                    data-grafico1="eventos"
-                    data-grafico2="mes"
-                    data-tipo="linha"
-                    data-rotacao="45"></canvas>
+            <section class="areaAdmin">
+                <h2>Desenvolvimento</h2>
+                <div class="painelGrade">
+                    <article class="painel">
+                        <h3>Módulos por curso</h3>
+                        <canvas class="grafico" role="img" aria-label="Quantidade de módulos por curso"
+                            data-grafico1="cursos"
+                            data-grafico2="modulos"
+                            data-tipo="barra"
+                        data-rotacao="45"></canvas>
+                    </article>
+                    <article class="painel">
+                        <h3>Cursos por duração</h3>
+                        <canvas class="grafico" role="img" aria-label="Cursos por faixa de duração"
+                            data-grafico1="cursos"
+                            data-grafico2="duracao"
+                            data-tipo="rosca"></canvas>
+                    </article>
+                </div>
+            </section>
+
+            <section class="areaAdmin">
+                <h2>Usuários</h2>
+                <div class="painelGrade">
+                    <article class="painel">
+                        <h3>Usuários por perfil</h3>
+                        <canvas class="grafico" role="img" aria-label="Usuários por perfil de acesso"
+                            data-grafico1="usuarios"
+                            data-grafico2="perfil"
+                            data-tipo="rosca"></canvas>
+                    </article>
+                    <article class="painel painelLargo" data-tabela="usuarios">
+                        <h3>Usuários cadastrados</h3>
+                        <input class="buscaTabela" type="search" placeholder="Buscar por nome, e-mail ou perfil" aria-label="Buscar usuários" />
+                        <div class="tabelaRolagem">
+                            <table>
+                                <thead></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <p class="avisoTabela" role="status" hidden></p>
+                        <p class="contadorTabela"></p>
+                    </article>
+                </div>
             </section>
 
         </main>

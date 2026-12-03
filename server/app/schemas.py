@@ -88,7 +88,6 @@ class LeadOut(LeadIn):
     id: int
     email: Optional[str] = None  
 
-# NOVO
 # ---------- Login ----------
 class LoginIn(Entrada):
     email: str = Field(max_length=120, pattern=PADRAO_EMAIL)
@@ -105,4 +104,51 @@ class LoginOut(BaseModel):
     perfil: Literal["admin", "user"]
     nome: str
     email: str
+    imagem: Optional[str] = None
+
+
+# ---------- Vagas ----------
+ModalidadeVaga = Literal["presencial", "híbrido", "remoto"]
+StatusVaga = Literal["aberta", "encerrada"]
+
+
+class VagaIn(Entrada):
+    titulo: str = Field(min_length=1, max_length=120)
+    area: Optional[str] = Field(None, max_length=80)
+    local: Optional[str] = Field(None, max_length=200)
+    regiao: Optional[str] = Field(None, max_length=80)
+    modalidade: ModalidadeVaga = "presencial"
+    status: StatusVaga = "aberta"
+
+
+class VagaOut(VagaIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    modalidade: str
+    status: str
+    data_publicacao: Optional[date] = None
+
+
+# NOVO
+# ---------- Cursos ----------
+class CursoIn(Entrada):
+    titulo: str = Field(min_length=1, max_length=120)
+    modulos: int = Field(ge=1)
+    tempo_conclusao: int = Field(ge=1)  # em minutos
+    imagem: Optional[str] = Field(None, max_length=300)
+
+
+class CursoOut(CursoIn):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+
+
+# NOVO
+# ---------- Usuários (listagem; nunca devolve a senha) ----------
+class UsuarioOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    nome: str
+    email: str
+    perfil: str
     imagem: Optional[str] = None
