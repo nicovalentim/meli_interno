@@ -4,6 +4,10 @@ main {
     min-height: calc(100vh - 120px);
     padding: 32px 16px;
 }
+    main p {
+        font-size: 0.8em;
+        text-align: center;
+    }
 
 #formLogin {
     display: grid;
