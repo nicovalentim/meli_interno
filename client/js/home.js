@@ -1,9 +1,17 @@
 import { banco } from "./banco.js";
-import { formatar } from "./global.js";
+import { formatar, gestao, urlImagem, reservarImagens } from "./global.js";
 import { rota } from "./rotas.js";
 
 export const home = {
     limite: 6,
+
+    gestao: {
+        __proto__: gestao.eventos,
+
+        async aoSalvar() {
+            await home.cards();
+        }
+    },
 
     escapar(texto) {
         return String(texto ?? "")
@@ -31,7 +39,7 @@ export const home = {
 
         return `
             <article>
-                <img src="../rsc/template.webp"/>
+                <img src="${this.escapar(urlImagem(evento.imagem))}" alt=""/>
                 <aside>
                     <h2>${this.escapar(evento.nome)}</h2>
                     <p>
@@ -43,7 +51,7 @@ export const home = {
             </article>`;
     },
 
-    async render() {
+    async cards() {
         const main = document.querySelector("main");
         if (!main) return;
 
@@ -58,6 +66,12 @@ export const home = {
         }
 
         main.insertAdjacentHTML("beforeend", lista.map(evento => this.gerarCard(evento)).join(""));
+        reservarImagens(main);
+    },
+
+    async render() {
+        this.gestao.render();
+        await this.cards();
     }
 };
 

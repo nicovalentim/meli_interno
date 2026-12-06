@@ -1,16 +1,14 @@
-import { formatar, buscarTodos, gestao } from "./global.js";
+import { formatar, buscarTodos, gestao, urlImagem, reservarImagens } from "./global.js";
 import { rota } from "./rotas.js";
-
-const imagemPadrao = "../rsc/template.webp";
 
 export const comunidade = {
     abaAtual: "historias",
     cache: {},
 
     historias: [
-        { titulo: "Minha jornada no MELI", autor: "Ana Souza", time: "Time de Operações" },
-        { titulo: "Diversidade em ação", autor: "Cucab Ferreira", time: "Produto" },
-        { titulo: "Do estágio à liderança", autor: "Camila Rodrigues", time: "Marketing" }
+        { titulo: "Minha jornada no MELI", autor: "Ana Souza", time: "Time de Operações", imagem: "rsc/eventos/outros (6).jpg" },
+        { titulo: "Diversidade em ação", autor: "Cucab Ferreira", time: "Produto", imagem: "rsc/eventos/feira_virtual.jpg" },
+        { titulo: "Do estágio à liderança", autor: "Camila Rodrigues", time: "Marketing", imagem: "rsc/eventos/outros (3).jpg" }
     ],
 
     escapar(texto) {
@@ -123,10 +121,10 @@ export const comunidade = {
 
     gerarCard({ inicial, titulo, linha1, linha2, imagem }) {
         const capa = imagem
-            ? `<img src="${this.escapar(imagem)}" alt="">`
+            ? `<img src="${this.escapar(urlImagem(imagem))}" alt="">`
             : inicial
                 ? `<div class="capa">${this.escapar(String(inicial).trim().charAt(0).toUpperCase())}</div>`
-                : `<img src="${imagemPadrao}" alt="">`;
+                : `<img src="${this.escapar(urlImagem(""))}" alt="">`;
 
         return `
             <article>
@@ -178,6 +176,7 @@ export const comunidade = {
             return;
         }
         main.innerHTML = this.cabecalho(aba) + lista.map(item => aba.card(item)).join("");
+        reservarImagens(main);
     },
 
     eventos() {

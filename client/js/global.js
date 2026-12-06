@@ -362,6 +362,21 @@ export const formulario = {
     }
 };
 
+export const imagemPadrao = "../rsc/template.webp";
+
+export function urlImagem(valor, padrao = imagemPadrao) {
+    const texto = String(valor ?? "").trim();
+    if (!texto) return padrao;
+    if (/^(https?:|data:|\.\.\/|\/\/)/i.test(texto)) return texto;
+    return `../${texto.replace(/^\/+/, "")}`;
+}
+
+export function reservarImagens(raiz, padrao = imagemPadrao) {
+    raiz.querySelectorAll("img").forEach(imagem => {
+        imagem.addEventListener("error", () => { imagem.src = padrao; }, { once: true });
+    });
+}
+
 export const regioes = ["Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"];
 
 export function opcoesDe(valores) {
@@ -736,7 +751,7 @@ gestao.eventos = {
             },
             {
                 nome: "imagem", rotulo: "Imagem", tipo: "texto", tamanhoMaximo: 300,
-                dica: "Opcional. URL ou caminho, ex.: /rsc/imagens/eventos.png"
+                dica: "Opcional. Link da imagem ou caminho de um arquivo em client/rsc, ex.: rsc/eventos/feira_virtual.jpg. Vazio usa a imagem padrão."
             }
         ];
     }

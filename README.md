@@ -2,106 +2,83 @@
 
 API em FastAPI com eventos, parceiros e leads, controle de acesso por perfil e indicadores para dashboards.
 
-> **Versão de demonstração.** O perfil vem no header `X-Perfil`, que qualquer pessoa pode forjar. Não usar com dados reais.
+> **Versão de demonstração.** O perfil de acesso vai no header `X-Perfil`, que qualquer pessoa pode forjar. Não use com dados reais.
 
-## Como rodar (sem instalar banco)
+![Visão geral do portal](_readme/geral.gif)
 
-Por padrão a API usa **SQLite**: um arquivo `meli_ta.db` criado sozinho na pasta do projeto. Não precisa de MySQL nem XAMPP.
+## Funcionalidades
 
-Abra o PowerShell **dentro da pasta `backend`** (a que contém a pasta `app`) e rode:
+- Login com dois perfis: **admin** (vê e edita tudo) e **user** (só consulta).
+- **Home** com os próximos eventos em destaque.
+- **Carreiras** com busca e filtros por localização, parceiro e mês.
+- **Comunidade** com histórias, eventos, parceiros e novidades.
+- **Desenvolvimento** com cursos e acompanhamento de progresso.
+- **Perfil** com edição de nome, cargo e foto, e indicadores pessoais.
+- **Administrativo** com indicadores, gráficos e lista de usuários (só admin).
+- Cadastro e edição de eventos, vagas e cursos nas próprias páginas, só para admin.
 
-```powershell
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+![Login e logout](_readme/login.gif)
+
+![Filtros em Carreiras](_readme/filtros.gif)
+
+## Como rodar
+
+Requer Python 3.10 ou mais novo.
+
+```bash
+git clone https://github.com/nicovalentim/meli_interno.git
+cd meli_interno
+pip install -r server/requirements.txt
+python app.py
 ```
 
-Depois abra http://127.0.0.1:8000/docs para testar as rotas.
+Abra http://127.0.0.1:8000 (API em `/docs`). Na primeira execução o banco `server/meli_ta.db` é criado e preenchido com dados de teste, sem duplicar nas próximas. Use `DADOS_TESTE=0` para desligar isso e `PORT` para trocar a porta.
 
-> Se aparecer `No module named 'app'`, você está na pasta errada. Use `dir`: ela deve listar `app`, `README.md` e `requirements.txt`.
+| Perfil | E-mail | Senha |
+|---|---|---|
+| Administrador | `admin@exemplo.com` | `admin123` |
+| Usuário | `user@exemplo.com` | `user123` |
 
-## Usando MySQL (opcional)
+## Área do administrador
 
-1. Crie o banco (XAMPP/phpMyAdmin, aba SQL, ou MySQL Workbench):
+No topo de algumas páginas o admin vê um painel recolhido atrás de uma seta, com busca, botão **+** para cadastrar e **Editar** em cada linha: eventos (Home e Comunidade), vagas (Carreiras) e cursos (Desenvolvimento).
 
-```sql
-CREATE DATABASE IF NOT EXISTS meli_ta CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER IF NOT EXISTS 'meli'@'localhost' IDENTIFIED BY 'meli123';
-GRANT ALL PRIVILEGES ON meli_ta.* TO 'meli'@'localhost';
-FLUSH PRIVILEGES;
-```
+![Cadastro e edição pelo admin](_readme/admin.gif)
 
-2. Defina as variáveis e suba a API **na mesma janela** do PowerShell:
+## Trocando imagens
 
-```powershell
-$env:DB_USER="meli"
-$env:DB_PASSWORD="meli123"
-uvicorn app.main:app --reload
-```
+- **Eventos, vagas, cursos, parceiros e perfil:** edite o item e preencha **Imagem** com um link ou com o caminho de um arquivo em `client/rsc`, por exemplo `rsc/eventos/feira_virtual.jpg`. Vazio ou link quebrado usa a imagem padrão.
+- **Histórias da Comunidade:** preencha o campo `imagem` de cada história na lista em `client/js/comunidade.js`.
 
-Variáveis disponíveis: `DB_USER`, `DB_PASSWORD`, `DB_HOST` (localhost), `DB_PORT` (3306), `DB_NAME` (meli_ta).
-Quando `DB_USER` está definido a API usa MySQL; sem ele, usa SQLite.
-Para voltar ao SQLite na mesma janela: `Remove-Item Env:DB_USER`.
+## API
 
-## Perfis
+Perfil enviado em `X-Perfil` (o front faz isso após o login). Listagens aceitam `limit` e `offset`.
 
-`talent_attraction`, `taops`, `online`, `pcd`, `divulgacao`. Enviar no header `X-Perfil`.
-
-```powershell
-curl.exe -H "X-Perfil: talent_attraction" http://127.0.0.1:8000/eventos
-```
-
-## Endpoints
-
-| Rota | Quem acessa |
+| Rota | Acesso |
 |---|---|
-| `GET /eventos` (filtros: `regiao`, `status`, `parceiro_id`) e `GET /eventos/{id}` | todos os perfis |
-| `POST /eventos`, `PUT /eventos/{id}`, `PATCH /eventos/{id}`, `DELETE /eventos/{id}` | `talent_attraction` |
-| `GET /parceiros` | todos os perfis |
-| `POST /parceiros` | `talent_attraction`, `taops` |
-| `GET /leads` (filtro: `evento_id`) e `POST /leads` | `talent_attraction`, `taops` |
-| `GET /dashboard/indicadores` e `GET /dashboard/cobertura` | todos os perfis |
+| `POST /login` | todos |
+| `GET /eventos`, `/parceiros`, `/vagas`, `/cursos`, `/perfil` | admin e user |
+| `POST` em `/eventos`, `/parceiros`, `/vagas`, `/cursos`; `PUT`, `PATCH` e `DELETE /eventos/{id}` | admin |
+| `/leads`, `/usuarios`, `/dashboard/*` | admin |
 
-- `status` do evento: `planejado`, `realizado` ou `cancelado`.
-- As listagens aceitam `limit` (padrão 100, máximo 500) e `offset`.
-- `PUT` troca o evento inteiro; para mudar só alguns campos, use `PATCH`.
-- Não dá para apagar um evento que tem leads (erro 409). Mude o status para `cancelado`.
-- A cobertura por região não conta eventos cancelados.
-- Todas as rotas funcionam com ou sem `/` no final.
+## MySQL (opcional)
 
-## Usando no front (HTML/JS)
-
-O CORS está liberado, então o front pode rodar em outra porta:
-
-```js
-const r = await fetch("http://localhost:8000/eventos", {
-  headers: { "X-Perfil": "talent_attraction" }
-});
-const eventos = await r.json();
-```
-
-Em `POST`/`PUT`/`PATCH`, inclua também `"Content-Type": "application/json"` e `body: JSON.stringify(dados)`.
+Rode `server/banco.sql` no MySQL e defina `DB_USER`, `DB_PASSWORD` (e, se precisar, `DB_HOST`, `DB_PORT`, `DB_NAME`) antes de `python app.py`. Sem `DB_USER` o projeto usa SQLite. Com MySQL os dados de teste só são gravados com `PERMITIR_DADOS_TESTE=1`.
 
 ## Estrutura
 
 ```
-backend/
-├── README.md
-├── requirements.txt
-├── banco.sql              # só para MySQL (opcional)
-├── .gitignore
-└── app/
-    ├── main.py            # ponto de entrada, CORS e routers
-    ├── database.py        # conexão (SQLite por padrão, MySQL opcional)
-    ├── models.py          # tabelas
-    ├── schemas.py         # formato e regras dos dados
-    ├── auth.py            # validação de perfil
-    └── routers/           # eventos, parceiros, leads, dashboard
+meli_interno/
+├── app.py          # sobe o servidor (API + front end)
+├── client/         # html/, css/ e js/ (um arquivo de cada por página + globais), rsc/
+└── server/app/     # main, models, schemas, auth, database e routers/
 ```
 
-## Pendências conhecidas
+Cada página tem `html`, `css` e `js` com o mesmo nome (`perfil.html`, `perfil.css`, `perfil.js`), e só os arquivos globais (`global.css`, `global.js`, `carregar.js`) e o `template.html` são compartilhados. Variáveis em `camelCase`.
 
-- Trocar o `X-Perfil` por login real (JWT/SSO)
-- LGPD nos leads: consentimento, data de criação, atualizar e apagar
-- Padronizar as regiões (tabela ou lista fixa) para a cobertura não separar "SP" de "São Paulo"
-- Migrações (Alembic): hoje `create_all` não altera tabelas já existentes
-- Testes automatizados
+## Pendências
+
+- Login real (JWT ou SSO) no lugar do `X-Perfil`.
+- Rota para editar vagas, upload de imagens e histórias da Comunidade no servidor.
+- LGPD nos leads, migrações (Alembic) e testes automatizados.
+- Remover os dados de teste (`dados_teste.py` e o bloco no `main.py`) antes de publicar.

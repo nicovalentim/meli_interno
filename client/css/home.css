@@ -94,3 +94,10 @@ section {
         padding: 12px;
     }
 }
+
+section.areaGestao {
+    padding-bottom: 0;
+}
+    section.areaGestao h3 {
+        text-align: left;
+    }

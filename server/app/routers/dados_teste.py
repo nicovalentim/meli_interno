@@ -160,7 +160,6 @@ PARCEIROS = [
     ("UFRGS", "instituição de ensino", "Sul", IMG + "beneficios.png"),
     ("Instituto Reconstruir", "ong", "Centro-Oeste", IMG + "home.png"),
     ("TechBridge Brasil", "empresa", "Norte", IMG + "eventos.png"),
-    ("ONG Caminhos", "ong", None, None),   # sem região, sem imagem e sem nenhum evento: "0 eventos"
 ]
 
 
