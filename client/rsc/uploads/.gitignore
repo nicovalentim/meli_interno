@@ -1,0 +1,3 @@
+# Imagens enviadas pelo portal (POST /uploads/imagens): não vão para o git
+*
+!.gitignore

@@ -5,12 +5,6 @@ export const comunidade = {
     abaAtual: "historias",
     cache: {},
 
-    historias: [
-        { titulo: "Minha jornada no MELI", autor: "Ana Souza", time: "Time de Operações", imagem: "rsc/eventos/outros (6).jpg" },
-        { titulo: "Diversidade em ação", autor: "Cucab Ferreira", time: "Produto", imagem: "rsc/eventos/feira_virtual.jpg" },
-        { titulo: "Do estágio à liderança", autor: "Camila Rodrigues", time: "Marketing", imagem: "rsc/eventos/outros (3).jpg" }
-    ],
-
     escapar(texto) {
         return String(texto ?? "")
             .replace(/&/g, "&amp;")
@@ -40,7 +34,7 @@ export const comunidade = {
         historias: {
             titulo: "Histórias que inspiram",
             vazio: "Nenhuma história por aqui ainda.",
-            async carregar() { return comunidade.historias; },
+            async carregar() { return buscarTodos(rota.historias); },
             card: (h) => comunidade.gerarCard({
                 titulo: h.titulo,
                 imagem: h.imagem,
@@ -119,6 +113,45 @@ export const comunidade = {
         }
     },
 
+    gestaoHistorias: {
+        __proto__: gestao,
+
+        nome: "historias",
+        titulo: "Histórias",
+        descricao: "Histórias da aba Histórias desta página.",
+        singular: "história",
+        feminino: true,
+        destino: "Aparece na aba Histórias da Comunidade.",
+        rota: rota.historias,
+
+        nomeDe: (historia) => historia.titulo,
+
+        colunas() {
+            return [
+                { rotulo: "Título", valor: (h) => h.titulo },
+                { rotulo: "Autor", valor: (h) => h.autor },
+                { rotulo: "Time", valor: (h) => h.time ?? "" },
+                { rotulo: "Publicada em", valor: (h) => formatar.data(h.dataPublicacao) }
+            ];
+        },
+
+        async campos() {
+            return [
+                { nome: "titulo", rotulo: "Título", tipo: "texto", obrigatorio: true, tamanhoMaximo: 120 },
+                { nome: "autor", rotulo: "Autor", tipo: "texto", obrigatorio: true, tamanhoMaximo: 120 },
+                { nome: "time", rotulo: "Time", tipo: "texto", tamanhoMaximo: 120, dica: "Ex.: Time de Operações" },
+                {
+                    nome: "imagem", rotulo: "Imagem", tipo: "imagem", tamanhoMaximo: 300,
+                    dica: "Opcional. Envie um arquivo ou informe um link ou caminho em client/rsc."
+                }
+            ];
+        },
+
+        async aoSalvar() {
+            if (comunidade.abaAtual === "historias") await comunidade.mostrar("historias");
+        }
+    },
+
     gerarCard({ inicial, titulo, linha1, linha2, imagem }) {
         const capa = imagem
             ? `<img src="${this.escapar(urlImagem(imagem))}" alt="">`
@@ -187,6 +220,7 @@ export const comunidade = {
 
     async render() {
         this.gestao.render();
+        this.gestaoHistorias.render();
         this.eventos();
         await this.mostrar(this.abaAtual);
     }

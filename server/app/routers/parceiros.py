@@ -25,3 +25,20 @@ def criar(dados: schemas.ParceiroIn, db: Session = Depends(get_db),
 def listar(limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0),
            db: Session = Depends(get_db), _=Depends(perfil_atual)):
     return db.query(models.Parceiro).order_by(models.Parceiro.nome).offset(offset).limit(limit).all()
+
+
+@router.patch("/{parceiro_id}", response_model=schemas.ParceiroOut)
+def editar(parceiro_id: int, dados: schemas.ParceiroPatch, db: Session = Depends(get_db),
+           _=Depends(exige_perfil("admin"))):
+    parceiro = db.get(models.Parceiro, parceiro_id)
+    if not parceiro:
+        raise HTTPException(404, "Parceiro não encontrado")
+    campos = dados.model_dump(exclude_unset=True)
+    outro = db.query(models.Parceiro).filter_by(nome=campos["nome"]).first() if "nome" in campos else None
+    if outro and outro.id != parceiro_id:
+        raise HTTPException(409, "Já existe um parceiro com esse nome")
+    for campo, valor in campos.items():
+        setattr(parceiro, campo, valor)
+    db.commit()
+    db.refresh(parceiro)
+    return parceiro

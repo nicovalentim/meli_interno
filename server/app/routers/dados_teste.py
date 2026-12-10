@@ -4,7 +4,7 @@
 #     dados_teste.popular_ao_iniciar()       -> ao rodar app.py, grava no banco o que ainda não existe
 #     app.include_router(dados_teste.router) -> liga as rotas deste arquivo (lista abaixo)
 #
-# ROTAS DESTE ARQUIVO
+# ROTA DESTE ARQUIVO
 #   Dados de teste (manual):
 #     POST /dados-teste               -> acrescenta o que ainda não existe
 #     POST /dados-teste?limpar=true   -> APAGA tudo o que é de teste e recria do zero
@@ -13,20 +13,16 @@
 #   Contas de login de teste (tabela usuarios, senhas guardadas com hash):
 #     admin@exemplo.com / admin123   -> perfil admin (vê tudo e acessa a página Administrativo)
 #     user@exemplo.com  / user123    -> perfil user  (só consulta; não vê a página Administrativo)
-#   Cursos e perfil (o que as páginas Desenvolvimento e Perfil leem; admin e user):
-#     GET /cursos            -> [{ id, titulo, modulos, tempo_conclusao (minutos), imagem }]
-#     POST /cursos           -> cadastra um curso (só admin; usado pela página Administrativo)
-#     GET /cursos/progresso  -> [{ curso_id, modulos_concluidos, ultimo_acesso }]  do perfil do header
-#     GET /perfil            -> { nome, emprego, imagem, eventos_atendidos, vagas_candidatadas }  idem
+#   Cursos, progresso e perfil agora têm rotas próprias (routers/cursos.py e routers/usuarios.py);
+#   este arquivo só grava os exemplos nas tabelas cursos, progresso_cursos e usuarios.
 #
 # IMAGENS: parceiros, eventos, leads, cursos e perfis têm a coluna `imagem` (URL ou caminho a partir
 # da raiz do site, ex.: "/rsc/imagens/comunidade.png"). Para dar uma imagem diferente a cada item,
-# troque o último valor de cada linha das listas PARCEIROS, eventos_de_teste(), LEADS, CURSOS e
-# USUARIOS abaixo. Os valores de exemplo usam arquivos que já existem em client/rsc; alguns itens
+# troque o último valor de cada linha das listas PARCEIROS, eventos_de_teste(), LEADS e CURSOS
+# (em CONTAS é o 6º valor). Os valores de exemplo usam arquivos que já existem em client/rsc; alguns itens
 # ficam com None de propósito, para testar a imagem padrão do front end.
 # Itens que já estavam no banco e sem imagem recebem a do exemplo ao reiniciar (nunca sobrescreve
 # uma imagem que já esteja preenchida).
-# A coluna nova das tabelas parceiros, eventos e leads também está em models.py e schemas.py.
 #
 # SEMESTRES: as datas dos eventos planejados e realizados são espalhadas por vários semestres
 # (1º semestre = janeiro a junho, 2º = julho a dezembro), sempre em relação a hoje, para dar o que
@@ -34,16 +30,9 @@
 # redistribuir, use POST /dados-teste?limpar=true (ou apague o arquivo do banco, meli_ta.db).
 #
 # O QUE É GRAVADO
-#   - parceiros, eventos, leads e as 2 contas de login: tabelas que já existem (models.py).
-#   - cursos, progresso e perfil: tabelas NOVAS, definidas aqui mesmo (teste_cursos,
-#     teste_progresso_cursos, teste_usuarios). O servidor não tem usuários, só perfis (header
-#     X-Perfil), então progresso e perfil são guardados por perfil: cada perfil enxerga o seu.
-#     Quem não tem linha na tabela vê as páginas vazias (bom para testar).
-#     Para ver o outro perfil, saia (menu do avatar -> Sair) e entre com a outra conta de teste.
-#
-# BANCO JÁ EXISTENTE: se o arquivo do banco foi criado antes da coluna `imagem`, ela é acrescentada
-# sozinha ao iniciar (ALTER TABLE), sem perder nada. Com MySQL isso NÃO é feito: o terminal mostra
-# os comandos SQL para você rodar.
+#   parceiros, eventos, leads (com consentimento LGPD), vagas, cursos, histórias, progresso dos cursos (por conta) e as 2 contas de login,
+#   com cargo e indicadores do perfil. Tudo nas tabelas de models.py.
+#   Para ver o outro perfil, saia (menu do avatar -> Sair) e entre com a outra conta de teste.
 #
 # AO INICIAR (automático): depois que o main.py cria as tabelas, grava tudo isso. Só acrescenta o que
 # falta (pode reiniciar à vontade, não duplica) e nunca impede o servidor de subir: se algo falhar,
@@ -52,97 +41,23 @@
 #
 # SEGURANÇA: com MySQL (variável DB_USER definida) nada é gravado, nem ao iniciar nem pela rota,
 # a não ser que PERMITIR_DADOS_TESTE=1.
-# ANTES DE PUBLICAR: apagar este arquivo e o bloco "DADOS DE TESTE" do main.py. As rotas /cursos,
-# /cursos/progresso e /perfil somem junto; as tabelas teste_* ficam no arquivo do banco, sem uso.
-# (A coluna `imagem` de models.py/schemas.py é parte do projeto e continua.)
+# ANTES DE PUBLICAR: apagar este arquivo e o bloco "DADOS DE TESTE" do main.py. Nada mais depende dele.
 
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import Column, Integer, String, Date, ForeignKey, UniqueConstraint, inspect, text
 from sqlalchemy.orm import Session
-from .. import models, schemas
-from ..database import Base, engine, get_db, SessionLocal
-from ..auth import exige_perfil, perfil_atual, gerar_hash_senha
+from .. import models
+from ..database import get_db, SessionLocal
+from ..auth import exige_perfil, gerar_hash_senha
 
 router = APIRouter()
 TAG_TESTE = ["Dados de teste"]
-TAG_LEITURA = ["Cursos e perfil (dados de teste)"]
-
-# ---------------------------------------------------------------------------------------------
-# Tabelas novas (só de teste). Ficam aqui para não mexer no models.py.
-# ---------------------------------------------------------------------------------------------
-
-class TCurso(Base):
-    __tablename__ = "teste_cursos"
-    id = Column(Integer, primary_key=True, index=True)
-    titulo = Column(String(120), nullable=False, unique=True)
-    modulos = Column(Integer, nullable=False)
-    tempo_conclusao = Column(Integer, nullable=False)   # em minutos
-    imagem = Column(String(300))                        # URL da imagem do curso
-
-
-class TProgressoCurso(Base):
-    __tablename__ = "teste_progresso_cursos"
-    __table_args__ = (UniqueConstraint("perfil", "curso_id"),)
-    id = Column(Integer, primary_key=True, index=True)
-    perfil = Column(String(30), nullable=False, index=True)   # valor do header X-Perfil
-    curso_id = Column(Integer, ForeignKey("teste_cursos.id"), nullable=False)
-    modulos_concluidos = Column(Integer, nullable=False, default=0)
-    ultimo_acesso = Column(Date)
-
-
-class TUsuario(Base):
-    __tablename__ = "teste_usuarios"
-    perfil = Column(String(30), primary_key=True)   # valor do header X-Perfil
-    nome = Column(String(120), nullable=False)
-    emprego = Column(String(120))
-    imagem = Column(String(300))                    # URL da imagem de perfil
-    eventos_atendidos = Column(Integer, default=0)
-    vagas_candidatadas = Column(Integer, default=0)
-
-
-# o main.py já criou as tabelas dele antes de importar este arquivo: cria só as de teste
-Base.metadata.create_all(bind=engine, tables=[TCurso.__table__, TProgressoCurso.__table__, TUsuario.__table__])
-
 
 def _banco_protegido() -> bool:
     # DB_USER definido = MySQL (o banco "de verdade"): só libera com PERMITIR_DADOS_TESTE=1.
     return bool(os.getenv("DB_USER")) and os.getenv("PERMITIR_DADOS_TESTE") != "1"
 
-
-# Tabelas que têm a coluna `imagem`
-TABELAS_COM_IMAGEM = ("parceiros", "eventos", "leads", "teste_cursos")
-
-
-def _garantir_colunas_imagem():
-    """create_all não altera tabelas que já existem: bancos criados antes da coluna `imagem` não a têm."""
-    try:
-        banco = inspect(engine)
-        faltando = [t for t in TABELAS_COM_IMAGEM
-                    if "imagem" not in {c["name"] for c in banco.get_columns(t)}]
-    except Exception as erro:
-        print(f"Dados de teste: não foi possível conferir a coluna imagem ({erro}).")
-        return
-    if not faltando:
-        return
-
-    comandos = [f"ALTER TABLE {t} ADD COLUMN imagem VARCHAR(300)" for t in faltando]
-    if _banco_protegido():
-        print("Dados de teste: faltou a coluna imagem (banco MySQL: não alterado). Rode no banco:")
-        for comando in comandos:
-            print(f"    {comando};")
-        return
-    try:
-        with engine.begin() as conexao:
-            for comando in comandos:
-                conexao.execute(text(comando))
-        print(f"Dados de teste: coluna imagem acrescentada em {', '.join(faltando)}.")
-    except Exception as erro:
-        print(f"Dados de teste: não foi possível acrescentar a coluna imagem ({erro}).")
-
-
-_garantir_colunas_imagem()
 
 # ---------------------------------------------------------------------------------------------
 # Dados. Cada item foi pensado para exercitar uma parte diferente do front end.
@@ -217,6 +132,15 @@ LEADS = [
     ("Camila Duarte", "camila.duarte@exemplo.com", "Mutirão de Currículos", AVATAR),
 ]
 
+# (titulo, autor, time, imagem): aba Histórias da Comunidade
+HISTORIAS = [
+    ("Minha jornada no MELI", "Ana Souza", "Time de Operações", "rsc/eventos/outros (6).jpg"),
+    ("Diversidade em ação", "Cucab Ferreira", "Produto", "rsc/eventos/feira_virtual.jpg"),
+    ("Do estágio à liderança", "Camila Rodrigues", "Marketing", "rsc/eventos/outros (3).jpg"),
+]
+
+FINALIDADE_LEADS = "Contato sobre vagas e eventos do Mercado Livre"
+
 # (titulo, modulos, tempo_conclusao em minutos, imagem)
 CURSOS = [
     ("Trilha de Liderança", 14, 420, IMG + "desenvolvimento.png"),
@@ -242,29 +166,23 @@ VAGAS = [
 
 
 def progresso_de_teste(hoje: date):
-    """Por perfil: (curso, modulos_concluidos, ultimo_acesso). Cada perfil testa uma situação diferente."""
+    """Por conta (e-mail): (curso, modulos_concluidos, ultimo_acesso). Cada conta testa uma situação diferente."""
     def d(dias):
         return hoje + timedelta(days=dias)
 
     return {
         # user: dois em andamento, dois concluídos
-        "user": [("Trilha de Liderança", 10, d(-4)), ("Comunicação Eficaz", 2, d(-11)),
+        "user@exemplo.com": [("Trilha de Liderança", 10, d(-4)), ("Comunicação Eficaz", 2, d(-11)),
                  ("Excel para Análise de Dados", 10, d(-24)), ("Feedback na Prática", 4, d(-40))],
         # admin: um concluído, um em andamento
-        "admin": [("Trilha de Liderança", 14, d(-2)), ("Liderança e Gestão de Pessoas", 3, d(-6))],
+        "admin@exemplo.com": [("Trilha de Liderança", 14, d(-2)), ("Liderança e Gestão de Pessoas", 3, d(-6))],
     }
 
 
-# perfil -> (nome, emprego, imagem, eventos_atendidos, vagas_candidatadas)
-USUARIOS = {
-    "admin": ("Marina Costa", "Coordenadora de Talent Attraction", AVATAR, 12, 0),   # 0 vagas: mostra "0"
-    "user": ("Ana Beatriz Lima", "Analista de Atração de Talentos Jr", AVATAR, 6, 3),
-}
-
-# (nome, email, senha, perfil, imagem): contas para entrar no site
+# (nome, email, senha, perfil, cargo, imagem, eventos_atendidos, vagas_candidatadas): contas para entrar no site
 CONTAS = [
-    ("Marina Costa", "admin@exemplo.com", "admin123", "admin", AVATAR),
-    ("Ana Beatriz Lima", "user@exemplo.com", "user123", "user", AVATAR),
+    ("Marina Costa", "admin@exemplo.com", "admin123", "admin", "Coordenadora de Talent Attraction", AVATAR, 12, 0),   # 0 vagas: mostra "0"
+    ("Ana Beatriz Lima", "user@exemplo.com", "user123", "user", "Analista de Atração de Talentos Jr", AVATAR, 6, 3),
 ]
 
 
@@ -295,7 +213,7 @@ def popular_banco(db: Session, limpar: bool = False) -> dict:
               "cursos": {"criados": 0, "ja_existiam": 0},
               "vagas": {"criados": 0, "ja_existiam": 0},
               "progresso": {"criados": 0, "ja_existiam": 0},
-              "perfis": {"criados": 0, "ja_existiam": 0},
+              "historias": {"criados": 0, "ja_existiam": 0},
               "contas": {"criados": 0, "ja_existiam": 0}}
 
     if limpar:
@@ -303,10 +221,11 @@ def popular_banco(db: Session, limpar: bool = False) -> dict:
         resumo["apagados"] = {"leads": db.query(models.Lead).delete(),
                               "eventos": db.query(models.Evento).delete(),
                               "parceiros": db.query(models.Parceiro).delete(),
-                              "progresso": db.query(TProgressoCurso).delete(),
-                              "cursos": db.query(TCurso).delete(),
+                              "progresso": db.query(models.ProgressoCurso).delete(),
+                              "cursos": db.query(models.Curso).delete(),
                               "vagas": db.query(models.Vaga).delete(),
-                              "perfis": db.query(TUsuario).delete(),
+                              "historias": db.query(models.Historia).filter(
+                                  models.Historia.titulo.in_([h[0] for h in HISTORIAS])).delete(synchronize_session=False),
                               # só as contas de teste: contas reais não são apagadas
                               "contas": db.query(models.Usuario).filter(
                                   models.Usuario.email.in_([c[1] for c in CONTAS])).delete(synchronize_session=False)}
@@ -344,23 +263,28 @@ def popular_banco(db: Session, limpar: bool = False) -> dict:
     for nome, email, nome_evento, imagem in LEADS:
         evento = eventos[nome_evento]
         lead = db.query(models.Lead).filter_by(nome=nome, evento_id=evento.id).first()
+        consentido_em = datetime.combine(evento.data, time(10, 0))   # no dia do evento
         if lead:
             resumo["leads"]["ja_existiam"] += 1
             _preencher_imagem(lead, imagem, resumo)
+            if lead.data_consentimento is None and lead.anonimizado_em is None:   # bancos de versões antigas
+                lead.consentimento, lead.data_consentimento = True, consentido_em
+                lead.finalidade = FINALIDADE_LEADS
         else:
-            db.add(models.Lead(nome=nome, email=email, evento_id=evento.id, imagem=imagem))
+            db.add(models.Lead(nome=nome, email=email, evento_id=evento.id, imagem=imagem, consentimento=True,
+                               data_consentimento=consentido_em, finalidade=FINALIDADE_LEADS))
             db.flush()
             resumo["leads"]["criados"] += 1
 
-    # cursos, progresso por perfil e dados de perfil
+    # cursos, vagas, contas de login e progresso de cada conta
     cursos = {}
     for titulo, modulos, tempo, imagem in CURSOS:
-        curso = db.query(TCurso).filter_by(titulo=titulo).first()
+        curso = db.query(models.Curso).filter_by(titulo=titulo).first()
         if curso:
             resumo["cursos"]["ja_existiam"] += 1
             _preencher_imagem(curso, imagem, resumo)
         else:
-            curso = TCurso(titulo=titulo, modulos=modulos, tempo_conclusao=tempo, imagem=imagem)
+            curso = models.Curso(titulo=titulo, modulos=modulos, tempo_conclusao=tempo, imagem=imagem)
             db.add(curso)
             db.flush()
             resumo["cursos"]["criados"] += 1
@@ -375,37 +299,45 @@ def popular_banco(db: Session, limpar: bool = False) -> dict:
             db.flush()
             resumo["vagas"]["criados"] += 1
 
-    for perfil, linhas in progresso_de_teste(date.today()).items():
-        for titulo, concluidos, ultimo in linhas:
-            curso = cursos[titulo]
-            if db.query(TProgressoCurso).filter_by(perfil=perfil, curso_id=curso.id).first():
-                resumo["progresso"]["ja_existiam"] += 1
-            else:
-                db.add(TProgressoCurso(perfil=perfil, curso_id=curso.id,
-                                       modulos_concluidos=concluidos, ultimo_acesso=ultimo))
-                db.flush()
-                resumo["progresso"]["criados"] += 1
-
-    for perfil, (nome, emprego, imagem, eventos_atendidos, vagas_candidatadas) in USUARIOS.items():
-        usuario = db.get(TUsuario, perfil)
-        if usuario:
-            resumo["perfis"]["ja_existiam"] += 1
-            _preencher_imagem(usuario, imagem, resumo)
+    for titulo, autor, time_, imagem in HISTORIAS:
+        if db.query(models.Historia).filter_by(titulo=titulo).first():
+            resumo["historias"]["ja_existiam"] += 1
         else:
-            db.add(TUsuario(perfil=perfil, nome=nome, emprego=emprego, imagem=imagem,
-                            eventos_atendidos=eventos_atendidos, vagas_candidatadas=vagas_candidatadas))
+            db.add(models.Historia(titulo=titulo, autor=autor, time=time_, imagem=imagem))
             db.flush()
-            resumo["perfis"]["criados"] += 1
+            resumo["historias"]["criados"] += 1
 
-    for nome, email, senha, perfil, imagem in CONTAS:
+    contas = {}
+    for nome, email, senha, perfil, cargo, imagem, eventos_atendidos, vagas_candidatadas in CONTAS:
         conta = db.query(models.Usuario).filter_by(email=email).first()
         if conta:
             resumo["contas"]["ja_existiam"] += 1
+            _preencher_imagem(conta, imagem, resumo)
+            # contas de versões antigas não tinham cargo nem indicadores
+            conta.cargo = conta.cargo or cargo
+            if conta.eventos_atendidos is None:
+                conta.eventos_atendidos = eventos_atendidos
+            if conta.vagas_candidatadas is None:
+                conta.vagas_candidatadas = vagas_candidatadas
         else:
-            db.add(models.Usuario(nome=nome, email=email, senha_hash=gerar_hash_senha(senha),
-                                  perfil=perfil, imagem=imagem))
+            conta = models.Usuario(nome=nome, email=email, senha_hash=gerar_hash_senha(senha), perfil=perfil,
+                                   cargo=cargo, imagem=imagem, eventos_atendidos=eventos_atendidos,
+                                   vagas_candidatadas=vagas_candidatadas)
+            db.add(conta)
             db.flush()
             resumo["contas"]["criados"] += 1
+        contas[email] = conta
+
+    for email, linhas in progresso_de_teste(date.today()).items():
+        for titulo, concluidos, ultimo in linhas:
+            usuario_id, curso_id = contas[email].id, cursos[titulo].id
+            if db.query(models.ProgressoCurso).filter_by(usuario_id=usuario_id, curso_id=curso_id).first():
+                resumo["progresso"]["ja_existiam"] += 1
+            else:
+                db.add(models.ProgressoCurso(usuario_id=usuario_id, curso_id=curso_id,
+                                             modulos_concluidos=concluidos, ultimo_acesso=ultimo))
+                db.flush()
+                resumo["progresso"]["criados"] += 1
 
     db.commit()
     return resumo
@@ -428,11 +360,11 @@ def popular_ao_iniciar():
     try:
         r = popular_banco(db)
         criados = {tabela: r[tabela]["criados"] for tabela in
-                   ("parceiros", "eventos", "leads", "cursos", "vagas", "progresso", "perfis", "contas")}
+                   ("parceiros", "eventos", "leads", "cursos", "vagas", "progresso", "historias", "contas")}
         if any(criados.values()):
             print(f"Dados de teste gravados: {criados['parceiros']} parceiros, {criados['eventos']} eventos, "
                   f"{criados['leads']} leads, {criados['cursos']} cursos, {criados['vagas']} vagas, "
-                  f"{criados['progresso']} registros de progresso, {criados['perfis']} perfis, "
+                  f"{criados['progresso']} registros de progresso, {criados['historias']} histórias, "
                   f"{criados['contas']} contas de login.")
         else:
             print("Dados de teste: já estavam no banco.")
@@ -459,47 +391,3 @@ def popular(limpar: bool = False, db: Session = Depends(get_db),
         raise HTTPException(403, "Dados de teste desligados para MySQL. "
                                  "Defina PERMITIR_DADOS_TESTE=1 se tiver certeza.")
     return popular_banco(db, limpar)
-
-
-# ---------------------------------------------------------------------------------------------
-# Rotas de leitura que o front end usa nas páginas Desenvolvimento e Perfil
-# ---------------------------------------------------------------------------------------------
-
-@router.get("/cursos", tags=TAG_LEITURA)
-def listar_cursos(db: Session = Depends(get_db), _=Depends(perfil_atual)):
-    """Lista de cursos (global.js -> cursos.comProgresso)."""
-    return [{"id": c.id, "titulo": c.titulo, "modulos": c.modulos,
-             "tempo_conclusao": c.tempo_conclusao, "imagem": c.imagem}
-            for c in db.query(TCurso).order_by(TCurso.id).all()]
-
-
-@router.post("/cursos", response_model=schemas.CursoOut, status_code=201, tags=TAG_LEITURA)
-def criar_curso(dados: schemas.CursoIn, db: Session = Depends(get_db), _=Depends(exige_perfil("admin"))):
-    """Cadastra um curso (página Administrativo). Ele aparece na página Desenvolvimento no próximo carregamento."""
-    if db.query(TCurso).filter_by(titulo=dados.titulo).first():
-        raise HTTPException(409, "Curso já cadastrado")
-    curso = TCurso(**dados.model_dump())
-    db.add(curso)
-    db.commit()
-    db.refresh(curso)
-    return curso
-
-
-@router.get("/cursos/progresso", tags=TAG_LEITURA)
-def progresso_dos_cursos(db: Session = Depends(get_db), perfil: str = Depends(perfil_atual)):
-    """Quanto o perfil do header já fez de cada curso (global.js -> cursos.comProgresso)."""
-    linhas = db.query(TProgressoCurso).filter_by(perfil=perfil).order_by(TProgressoCurso.curso_id).all()
-    return [{"curso_id": l.curso_id, "modulos_concluidos": l.modulos_concluidos,
-             "ultimo_acesso": l.ultimo_acesso.isoformat() if l.ultimo_acesso else None}
-            for l in linhas]
-
-
-@router.get("/perfil", tags=TAG_LEITURA)
-def meu_perfil(db: Session = Depends(get_db), perfil: str = Depends(perfil_atual)):
-    """Dados do perfil do header (perfil.js -> hooks nome, emprego, imagem e indicadores)."""
-    usuario = db.get(TUsuario, perfil)
-    if not usuario:
-        raise HTTPException(404, "Perfil sem dados")
-    return {"nome": usuario.nome, "emprego": usuario.emprego, "imagem": usuario.imagem,
-            "eventos_atendidos": usuario.eventos_atendidos,
-            "vagas_candidatadas": usuario.vagas_candidatadas}

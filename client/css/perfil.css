@@ -35,7 +35,8 @@ header {
             margin: 0;
         }
 
-    #botaoEditarPerfil {
+    #botaoEditarPerfil,
+    #botaoTrocarFoto {
         border: none;
         border-radius: 8px;
         margin-top: 8px;
@@ -48,8 +49,13 @@ header {
         cursor: pointer;
     }
         #botaoEditarPerfil:hover,
-        #botaoEditarPerfil[aria-expanded="true"] {
+        #botaoEditarPerfil[aria-expanded="true"],
+        #botaoTrocarFoto:hover {
             background-color: var(--azulClaro);
+        }
+        #botaoTrocarFoto:disabled {
+            opacity: 0.6;
+            cursor: wait;
         }
 
 section.edicaoPerfil {

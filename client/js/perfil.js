@@ -1,5 +1,5 @@
 import { banco, ApiErro, sessao } from "./banco.js";
-import { cursos, formatar, formulario, menuUsuario } from "./global.js";
+import { cursos, formatar, formulario, menuUsuario, reduzirImagem } from "./global.js";
 import { rota } from "./rotas.js";
 
 const avatarPadrao = "../rsc/icones/avatar.png";
@@ -41,6 +41,13 @@ const usuario = {
             imagem: "imagem" in novo ? novo.imagem : (daSessao.imagem ?? null)
         });
         return novo;
+    },
+
+    async trocarFoto(arquivo) {
+        const resposta = await banco.enviar("PUT", rota.perfilImagem, { imagem: await reduzirImagem(arquivo, { lado: 256, quadrado: true }) });
+        dadosEmMemoria = Promise.resolve(resposta);
+        sessao.atualizarUsuario({ imagem: resposta?.imagem ?? null });
+        return resposta;
     }
 };
 
@@ -54,7 +61,7 @@ const edicao = {
         { nome: "emprego", rotulo: "Cargo", tipo: "texto", tamanhoMaximo: 120 },
         {
             nome: "imagem", rotulo: "Foto de perfil", tipo: "texto", tamanhoMaximo: 300,
-            dica: "Opcional. URL ou caminho, ex.: /rsc/icones/avatar.png"
+            dica: "Opcional. URL ou caminho, ex.: /rsc/icones/avatar.png. Para enviar um arquivo, use \"Trocar foto\"."
         }
     ],
 
@@ -65,10 +72,10 @@ const edicao = {
             this.elemento("painelEdicaoPerfil").hidden && this.elemento("mensagemPerfil").hidden;
     },
 
-    avisar(texto) {
+    avisar(texto, tipo = "sucesso") {
         const mensagem = this.elemento("mensagemPerfil");
         mensagem.textContent = texto;
-        mensagem.dataset.tipo = "sucesso";
+        mensagem.dataset.tipo = tipo;
         mensagem.hidden = !texto;
         this.sincronizar();
 
@@ -106,7 +113,7 @@ const edicao = {
         form.querySelector(".botaoCancelar").addEventListener("click", () => this.fechar());
 
         painel.hidden = false;
-        this.elemento("botaoEditarPerfil").setAttribute("aria-expa nded", "true");
+        this.elemento("botaoEditarPerfil").setAttribute("aria-expanded", "true");
         this.sincronizar();
         form.elements.nome.focus();
     },
@@ -132,7 +139,7 @@ const edicao = {
         if (erro.status === 0) return "Não foi possível conectar ao servidor.";
         if (erro.semPermissao) return "Seu perfil não tem permissão para editar estes dados.";
         if (erro.status === 405 || (erro.naoEncontrado && erro.message === "Not Found")) {
-            return "O servidor ainda não tem a rota para salvar o perfil (PATCH /perfil).";
+            return "O servidor ainda não tem a rota para salvar o perfil.";
         }
         return erro.message;
     },
@@ -167,8 +174,32 @@ const edicao = {
         }
     },
 
+    async enviarFoto() {
+        const entrada = this.elemento("inputFotoPerfil");
+        const arquivo = entrada.files[0];
+        entrada.value = "";
+        if (!arquivo) return;
+
+        const botao = this.elemento("botaoTrocarFoto");
+        botao.disabled = true;
+        this.avisar("");
+        try {
+            await usuario.trocarFoto(arquivo);
+            await perfil.imagem();
+            menuUsuario.atualizar();
+            this.avisar("Foto atualizada.");
+        } catch (erro) {
+            const texto = erro instanceof ApiErro ? this.mensagemDeErro(erro) : erro.message;
+            this.avisar(texto || "Não foi possível enviar a foto.", "erro");
+        } finally {
+            botao.disabled = false;
+        }
+    },
+
     montar() {
         this.elemento("botaoEditarPerfil")?.addEventListener("click", () => this.alternar());
+        this.elemento("botaoTrocarFoto")?.addEventListener("click", () => this.elemento("inputFotoPerfil").click());
+        this.elemento("inputFotoPerfil")?.addEventListener("change", () => this.enviarFoto());
     }
 };
 

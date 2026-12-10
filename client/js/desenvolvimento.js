@@ -29,8 +29,8 @@ export const desenvolvimento = {
                 { nome: "modulos", rotulo: "Quantidade de módulos", tipo: "numero", obrigatorio: true, minimo: 1 },
                 { nome: "tempoConclusao", rotulo: "Tempo de conclusão (minutos)", tipo: "numero", obrigatorio: true, minimo: 1 },
                 {
-                    nome: "imagem", rotulo: "Imagem", tipo: "texto", tamanhoMaximo: 300,
-                    dica: "Opcional. URL ou caminho, ex.: /rsc/imagens/desenvolvimento.png"
+                    nome: "imagem", rotulo: "Imagem", tipo: "imagem", tamanhoMaximo: 300,
+                    dica: "Opcional. Envie um arquivo ou informe um link ou caminho, ex.: /rsc/imagens/desenvolvimento.png"
                 }
             ];
         },

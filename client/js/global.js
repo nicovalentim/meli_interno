@@ -2,11 +2,16 @@ import { footer, header, nav } from "./carregar.js";
 import { banco, sessao, ApiErro } from "./banco.js";
 import { rota } from "./rotas.js";
 
-            // TEMPORÁRIO: true = abre todas as páginas sem login, já "logado" com o perfil abaixo.
+            // TEMPORÁRIO: true = abre todas as páginas sem passar pela tela de login: o site entra sozinho
+            // com a conta de teste abaixo (precisa dos dados de teste no banco).
             // Voltar para false antes de publicar (a sessão de teste é apagada sozinha).
             const modoTeste = false;
-            const perfilModoTeste = "admin"; // "admin" abre tudo; "user" simula o usuário comum
-            const emailModoTeste = "modoteste@local";
+            const contasModoTeste = {
+                admin: { email: "admin@exemplo.com", senha: "admin123" },   // abre tudo
+                user: { email: "user@exemplo.com", senha: "user123" }      // simula o usuário comum
+            };
+            const perfilModoTeste = "admin";
+            const marcaModoTeste = "meli:modoTeste";
 
 const meses = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
     "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
@@ -232,7 +237,36 @@ export function capitalizar(texto) {
     return valor.charAt(0).toUpperCase() + valor.slice(1);
 }
 
-const tiposDeInput = { texto: "text", numero: "number", data: "date" };
+const tiposDeInput = { texto: "text", numero: "number", data: "date", imagem: "text" };
+
+// Lê a imagem escolhida, reduz (lado maior até `lado` px; com `quadrado`, recorta o centro) e devolve data URL JPEG.
+export function reduzirImagem(arquivo, { lado = 1600, quadrado = false } = {}) {
+    return new Promise((ok, falhou) => {
+        const url = URL.createObjectURL(arquivo);
+        const img = new Image();
+        img.onload = () => {
+            const corte = Math.min(img.width, img.height);
+            const largura = quadrado ? corte : img.width;
+            const altura = quadrado ? corte : img.height;
+            const escala = Math.min(1, lado / Math.max(largura, altura));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(largura * escala);
+            canvas.height = Math.round(altura * escala);
+            const contexto = canvas.getContext("2d");
+            contexto.fillStyle = "#fff";   // PNG transparente vira fundo branco no JPEG
+            contexto.fillRect(0, 0, canvas.width, canvas.height);
+            contexto.drawImage(img, (img.width - largura) / 2, (img.height - altura) / 2, largura, altura,
+                0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            ok(canvas.toDataURL("image/jpeg", 0.85));
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(url);
+            falhou(new Error("Não foi possível ler essa imagem. Use PNG, JPG ou WEBP."));
+        };
+        img.src = url;
+    });
+}
 
 function normalizarValor(campo, valor) {
     const texto = String(valor ?? "").trim();
@@ -275,7 +309,43 @@ export const formulario = {
             campo.tamanhoMaximo ? `maxlength="${campo.tamanhoMaximo}"` : "",
             campo.obrigatorio ? "required" : ""
         ].filter(Boolean).join(" ");
-        return `<input ${atributos} />`;
+        if (campo.tipo !== "imagem") return `<input ${atributos} />`;
+
+        // campo de imagem: link/caminho digitado ou arquivo enviado ao servidor (o caminho volta para o campo)
+        return `
+            <div class="controleImagem">
+                <input ${atributos} />
+                <button type="button" class="botaoEnviarImagem" data-para="${id}">Enviar arquivo</button>
+                <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-para="${id}" />
+            </div>`;
+    },
+
+    ligarImagens(form) {
+        form.querySelectorAll(".botaoEnviarImagem").forEach(botao => {
+            const arquivo = form.querySelector(`input[type="file"][data-para="${botao.dataset.para}"]`);
+            const campo = form.querySelector(`#${botao.dataset.para}`);
+
+            botao.addEventListener("click", () => arquivo.click());
+            arquivo.addEventListener("change", async () => {
+                const escolhido = arquivo.files[0];
+                arquivo.value = "";
+                if (!escolhido) return;
+
+                botao.disabled = true;
+                botao.textContent = "Enviando...";
+                this.mensagem(form, "");
+                try {
+                    const { url } = await banco.enviar("POST", rota.uploadImagens, { imagem: await reduzirImagem(escolhido) });
+                    campo.value = url;
+                    this.mensagem(form, "Imagem enviada. Salve para aplicar.", "sucesso");
+                } catch (erro) {
+                    this.mensagem(form, erro.message || "Não foi possível enviar a imagem.", "erro");
+                } finally {
+                    botao.disabled = false;
+                    botao.textContent = "Enviar arquivo";
+                }
+            });
+        });
     },
 
     gerarCampo(prefixo, campo, valor) {
@@ -580,6 +650,7 @@ export const gestao = {
         const form = area.querySelector("form");
         form.addEventListener("submit", (evento) => this.enviar(evento));
         form.querySelector(".botaoCancelar").addEventListener("click", () => this.fecharFormulario());
+        formulario.ligarImagens(form);
 
         area.hidden = false;
         this.ref(".botaoMais").setAttribute("aria-expanded", "true");
@@ -750,8 +821,8 @@ gestao.eventos = {
                 ]
             },
             {
-                nome: "imagem", rotulo: "Imagem", tipo: "texto", tamanhoMaximo: 300,
-                dica: "Opcional. Link da imagem ou caminho de um arquivo em client/rsc, ex.: rsc/eventos/feira_virtual.jpg. Vazio usa a imagem padrão."
+                nome: "imagem", rotulo: "Imagem", tipo: "imagem", tamanhoMaximo: 300,
+                dica: "Opcional. Envie um arquivo ou informe um link ou caminho em client/rsc, ex.: rsc/eventos/feira_virtual.jpg. Vazio usa a imagem padrão."
             }
         ];
     }
@@ -899,20 +970,27 @@ export const menuUsuario = {
     }
 };
 
-            function aplicarModoTeste() {
-                const sessaoDeTeste = sessao.usuario()?.email === emailModoTeste;
+            async function aplicarModoTeste() {
+                let sessaoDeTeste = false;
+                try { sessaoDeTeste = sessionStorage.getItem(marcaModoTeste) === "1"; } catch { }
 
                 if (!modoTeste) {
-                    if (sessaoDeTeste) sessao.sair();
+                    // sessão aberta pelo modo de teste, ou de uma versão antiga sem token: entra de novo
+                    if (sessaoDeTeste || (sessao.perfil() && !sessao.token())) sessao.sair();
+                    try { sessionStorage.removeItem(marcaModoTeste); } catch { }
                     return;
                 }
 
-                console.warn(`MODO DE TESTE ativo (global.js): páginas abertas sem login, perfil "${perfilModoTeste}".`);
-                if (!sessao.logado() || (sessaoDeTeste && sessao.perfil() !== perfilModoTeste)) {
-                    sessao.entrar({ perfil: perfilModoTeste, nome: "Modo de teste", email: emailModoTeste, imagem: null });
+                console.warn(`MODO DE TESTE ativo (global.js): login automático com o perfil "${perfilModoTeste}".`);
+                if (sessao.logado() && (!sessaoDeTeste || sessao.perfil() === perfilModoTeste)) return;
+                try {
+                    sessao.entrar(await banco.enviar("POST", rota.login, contasModoTeste[perfilModoTeste]));
+                    sessionStorage.setItem(marcaModoTeste, "1");
+                } catch (erro) {
+                    console.error("Modo de teste: não foi possível entrar com a conta de teste.", erro);
                 }
             }
-            aplicarModoTeste();
+            await aplicarModoTeste();
             acesso.protegerPagina();
 
 footer.render();

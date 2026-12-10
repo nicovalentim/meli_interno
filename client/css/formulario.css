@@ -1,4 +1,9 @@
 
+/* seletores de arquivo ficam escondidos: são abertos pelos botões "Enviar arquivo" / "Trocar foto" */
+input[type="file"][hidden] {
+    display: none !important;
+}
+
 .painelFormulario {
     display: block;
     box-sizing: border-box;
@@ -63,6 +68,33 @@
             .campoFormulario select[aria-invalid="true"] {
                 border-color: var(--shops);
             }
+        .controleImagem {
+            display: flex;
+            gap: 8px;
+        }
+            .controleImagem input {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+            .botaoEnviarImagem {
+                flex: 0 0 auto;
+                border: 1px solid var(--azulClaro);
+                border-radius: 8px;
+                padding: 0 12px;
+
+                background-color: transparent;
+                color: var(--azul);
+                font: inherit;
+                font-weight: 600;
+                cursor: pointer;
+            }
+                .botaoEnviarImagem:hover {
+                    background-color: var(--branco10);
+                }
+                .botaoEnviarImagem:disabled {
+                    opacity: 0.6;
+                    cursor: wait;
+                }
         .dicaFormulario {
             color: var(--cinza);
             font-size: 0.85em;

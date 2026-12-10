@@ -7,11 +7,11 @@ from sqlalchemy.exc import IntegrityError
 import os
 
 from . import models  
-from .database import Base, engine
-from .routers import eventos, parceiros, leads, dashboard, login, vagas, usuarios
+from .migracoes import atualizar_banco
+from .routers import eventos, parceiros, leads, dashboard, login, vagas, usuarios, cursos, historias, uploads
 
-# Cria as tabelas no banco se ainda não existirem
-Base.metadata.create_all(bind=engine)
+atualizar_banco()   # aplica as migrações do Alembic (cria as tabelas num banco novo)
+leads.aplicar_retencao_ao_iniciar()   # LGPD: anonimiza leads que passaram do prazo
 
 app = FastAPI(title="Portal Talent Attraction - Mercado Livre",
               description="Fonte única de dados para eventos, parceiros e leads.")
@@ -34,8 +34,11 @@ app.include_router(dashboard.router)
 app.include_router(login.router)
 app.include_router(vagas.router)
 app.include_router(usuarios.router)
+app.include_router(cursos.router)
+app.include_router(historias.router)
+app.include_router(uploads.router)
 
-# ---------------------------------------------------------------------------------------------
+# DADOS DE TESTE (apagar este bloco e routers/dados_teste.py antes de publicar) ---------------
 from .routers import dados_teste
 dados_teste.popular_ao_iniciar()
 app.include_router(dados_teste.router)

@@ -1,9 +1,10 @@
-# Login: confere e-mail e senha e devolve o perfil (admin ou user) do usuário.
+# Login: confere e-mail e senha e devolve o token (JWT) e os dados do usuário.
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from .. import models, schemas
-from ..auth import confere_senha, gerar_hash_senha
+from ..auth import confere_senha, criar_token, gerar_hash_senha
 from ..database import get_db
+from .usuarios import url_imagem
 
 router = APIRouter(prefix="/login", tags=["Login"])
 
@@ -19,4 +20,5 @@ def entrar(dados: schemas.LoginIn, db: Session = Depends(get_db)):
 
     if not usuario or not senha_certa:
         raise HTTPException(401, "E-mail ou senha incorretos")
-    return usuario
+    return schemas.LoginOut(token=criar_token(usuario), id=usuario.id, perfil=usuario.perfil, nome=usuario.nome, email=usuario.email,
+                            cargo=usuario.cargo, imagem=url_imagem(usuario))

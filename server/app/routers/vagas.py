@@ -1,6 +1,6 @@
 # Vagas de emprego: o admin cadastra na página Administrativo; qualquer perfil consulta.
 from typing import Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..database import get_db
@@ -35,3 +35,16 @@ def listar(regiao: Optional[str] = None,
     if status:
         q = q.filter(models.Vaga.status == status)
     return q.order_by(models.Vaga.data_publicacao.desc(), models.Vaga.id.desc()).offset(offset).limit(limit).all()
+
+
+@router.patch("/{vaga_id}", response_model=schemas.VagaOut)
+def editar(vaga_id: int, dados: schemas.VagaPatch, db: Session = Depends(get_db),
+           _=Depends(exige_perfil("admin"))):
+    vaga = db.get(models.Vaga, vaga_id)
+    if not vaga:
+        raise HTTPException(404, "Vaga não encontrada")
+    for campo, valor in dados.model_dump(exclude_unset=True).items():
+        setattr(vaga, campo, valor)
+    db.commit()
+    db.refresh(vaga)
+    return vaga

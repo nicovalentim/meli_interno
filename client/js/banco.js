@@ -1,4 +1,5 @@
 const portaApi = 8000;
+const portasDeDesenvolvimento = ["5500", "5501", "5173", "3000"];
 const validadePadrao = 60 * 1000;
 const prefixoStorage = "meli:banco:v2:";
 
@@ -37,6 +38,8 @@ const perfisDisponiveis = {
 
 const chavePerfil = "perfil";
 const chaveUsuario = "usuario";
+const chaveToken = "token";
+const paginaLogin = "../html/login.html";
 
 export const sessao = {
     perfis: perfisDisponiveis,
@@ -47,7 +50,11 @@ export const sessao = {
     },
 
     logado() {
-        return this.perfil() !== null;
+        return this.perfil() !== null && this.token() !== null;
+    },
+
+    token() {
+        return lerStorage(chaveToken);
     },
 
     usuario() {
@@ -58,14 +65,17 @@ export const sessao = {
         return perfisDisponiveis[perfil] || perfil;
     },
 
-    entrar({ perfil, nome, email, imagem }) {
+    entrar({ token, id, perfil, nome, email, cargo, imagem }) {
         if (!(perfil in perfisDisponiveis)) throw new Error(`Perfil inválido: ${perfil}`);
+        if (!token) throw new Error("Login sem token");
+        gravarStorage(chaveToken, token);
         gravarStorage(chavePerfil, perfil);
-        gravarStorage(chaveUsuario, JSON.stringify({ nome, email, imagem: imagem ?? null }));
+        gravarStorage(chaveUsuario, JSON.stringify({ id: id ?? null, nome, email, cargo: cargo ?? null, imagem: imagem ?? null }));
         banco.limpar();
     },
 
     sair() {
+        removerStorage(chaveToken);
         removerStorage(chavePerfil);
         removerStorage(chaveUsuario);
         banco.limpar();
@@ -102,10 +112,12 @@ function descobrirBase() {
     const forcada = lerStorage("apiBase");
     if (forcada) return forcada.replace(/\/+$/, "");
 
+    // Normalmente o próprio servidor da API entrega o site (qualquer PORT): mesma origem.
+    // Aberto como arquivo ou por um servidor de desenvolvimento (Live Server, Vite...), usa a API na 8000.
     const { protocol, hostname, port } = window.location;
     if (protocol === "file:") return `http://127.0.0.1:${portaApi}`;
-    if (port === "" || port === String(portaApi)) return "";
-    return `${protocol}//${hostname}:${portaApi}`;
+    if (portasDeDesenvolvimento.includes(port)) return `${protocol}//${hostname}:${portaApi}`;
+    return "";
 }
 
 export class ApiErro extends Error {
@@ -159,8 +171,8 @@ function montarQuery(params = {}) {
 }
 
 async function requisitar(metodo, caminho, { params, corpo } = {}) {
-    const perfil = sessao.perfil();
-    const headers = perfil ? { "X-Perfil": perfil } : {};
+    const token = sessao.token();
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
     if (corpo !== undefined) headers["Content-Type"] = "application/json";
 
     let resposta;
@@ -179,6 +191,11 @@ async function requisitar(metodo, caminho, { params, corpo } = {}) {
     let dados = null;
     try { dados = converterChaves(await resposta.json(), paraCamel); } catch { /* resposta sem corpo JSON */ }
 
+    if (resposta.status === 401 && token) {
+        // token vencido ou inválido: volta para o login
+        sessao.sair();
+        if (!window.location.pathname.endsWith("/login.html")) window.location.replace(paginaLogin);
+    }
     if (!resposta.ok) throw new ApiErro(resposta.status, mensagemDeErro(dados, resposta.status));
     return dados;
 }
@@ -187,7 +204,7 @@ const memoria = new Map();
 const pendentes = new Map();
 
 function chaveDe(caminho, params) {
-    return `${sessao.perfil()}|${caminho}${montarQuery(params)}`;
+    return `${sessao.perfil()}:${sessao.usuario()?.id ?? ""}|${caminho}${montarQuery(params)}`;
 }
 
 function lerSalvo(chave) {

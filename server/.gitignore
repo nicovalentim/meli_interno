@@ -7,3 +7,5 @@ __pycache__/
 # Segredos e banco local
 .env
 *.db
+.segredo_jwt*
+.pytest_cache/
