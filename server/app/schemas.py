@@ -148,6 +148,23 @@ class VagaOut(VagaIn):
     data_publicacao: Optional[date] = None
 
 
+class VagaPatch(Entrada):
+    """Edição parcial: só os campos enviados são alterados."""
+    titulo: Optional[str] = Field(None, min_length=1, max_length=120)
+    area: Optional[str] = Field(None, max_length=80)
+    local: Optional[str] = Field(None, max_length=200)
+    regiao: Optional[str] = Field(None, max_length=80)
+    modalidade: Optional[ModalidadeVaga] = None
+    status: Optional[StatusVaga] = None
+
+    @field_validator("titulo", "modalidade", "status")
+    @classmethod
+    def nao_pode_ser_nulo(cls, valor):
+        if valor is None:
+            raise ValueError("não pode ser nulo")
+        return valor
+
+
 # NOVO
 # ---------- Cursos ----------
 class CursoIn(Entrada):
@@ -157,9 +174,38 @@ class CursoIn(Entrada):
     imagem: Optional[str] = Field(None, max_length=300)
 
 
+class CursoPatch(Entrada):
+    """Edição parcial: só os campos enviados são alterados."""
+    titulo: Optional[str] = Field(None, min_length=1, max_length=120)
+    modulos: Optional[int] = Field(None, ge=1)
+    tempo_conclusao: Optional[int] = Field(None, ge=1)
+    imagem: Optional[str] = Field(None, max_length=300)
+
+    @field_validator("titulo", "modulos", "tempo_conclusao")
+    @classmethod
+    def nao_pode_ser_nulo(cls, valor):
+        if valor is None:
+            raise ValueError("não pode ser nulo")
+        return valor
+
+
 class CursoOut(CursoIn):
     model_config = ConfigDict(from_attributes=True)
     id: int
+
+
+# ---------- Perfil (dados de quem está logado) ----------
+class PerfilPatch(Entrada):
+    """Edição parcial do próprio perfil (nome e foto): o cargo não é editável."""
+    nome: Optional[str] = Field(None, min_length=1, max_length=120)
+    imagem: Optional[str] = Field(None, max_length=300)
+
+    @field_validator("nome")
+    @classmethod
+    def nome_nao_pode_ser_nulo(cls, valor):
+        if valor is None:
+            raise ValueError("não pode ser nulo")
+        return valor
 
 
 # NOVO

@@ -13,7 +13,11 @@ API em FastAPI com eventos, parceiros e leads, login com JWT, controle de acesso
 - **Carreiras** com busca e filtros por localização, parceiro e mês.
 - **Comunidade** com histórias, eventos, parceiros e novidades.
 - **Desenvolvimento** com cursos e acompanhamento de progresso.
+<<<<<<< HEAD
+- **Perfil** com edição de nome e foto, e indicadores pessoais.
+=======
 - **Perfil** com edição de nome e cargo, envio de foto e indicadores pessoais.
+>>>>>>> 72e16eb5870e88f0712b204a423b528a82f4368d
 - **Administrativo** com indicadores, gráficos e lista de usuários (só admin).
 - Cadastro e edição de eventos, vagas, cursos e histórias nas próprias páginas, só para admin, com envio de imagens.
 - Leads com consentimento, anonimização e prazo de retenção (LGPD).
@@ -66,6 +70,12 @@ No topo de algumas páginas o admin vê um painel recolhido atrás de uma seta, 
 | Rota | Acesso |
 |---|---|
 | `POST /login` | todos |
+<<<<<<< HEAD
+| `GET /eventos`, `/parceiros`, `/vagas`, `/cursos`, `/perfil` | admin e user |
+| `POST` em `/eventos`, `/parceiros`, `/vagas`, `/cursos`; `PUT`, `PATCH` e `DELETE /eventos/{id}`; `PATCH /vagas/{id}` e `/cursos/{id}` | admin |
+| `PATCH /perfil` (nome e foto de quem está logado) | admin e user |
+| `/leads`, `/usuarios`, `/dashboard/*` | admin |
+=======
 | `GET /eventos`, `/parceiros`, `/vagas`, `/cursos`, `/historias` | admin e user |
 | `GET /cursos/progresso`, `GET` e `PATCH /perfil`, `PUT /perfil/imagem` (do usuário logado) | admin e user |
 | `GET /usuarios/{id}/imagem` (foto enviada; sem token, para funcionar em `<img>`) | todos |
@@ -98,6 +108,7 @@ pytest
 ```
 
 Os testes usam um banco e uma pasta de uploads temporários, sem tocar em `server/meli_ta.db`.
+>>>>>>> 72e16eb5870e88f0712b204a423b528a82f4368d
 
 ## MySQL (opcional)
 
@@ -120,6 +131,13 @@ Cada página tem `html`, `css` e `js` com o mesmo nome (`perfil.html`, `perfil.c
 
 ## Pendências
 
+<<<<<<< HEAD
+- Login real (JWT ou SSO) no lugar do `X-Perfil`.
+- Upload de imagens e histórias da Comunidade no servidor.
+- LGPD nos leads, migrações (Alembic) e testes automatizados.
+- Remover os dados de teste (`dados_teste.py` e o bloco no `main.py`) antes de publicar.
+=======
 - Antes de publicar: remover os dados de teste (`server/app/routers/dados_teste.py` e o bloco marcado no `main.py`; nada mais depende deles), definir `JWT_SEGREDO` e deixar `modoTeste = false` no `global.js`.
 - SSO corporativo, se for exigido: hoje o login é por e-mail e senha com JWT.
 - LGPD além do técnico: texto de consentimento no ponto de captação dos leads e validação do prazo de retenção com o jurídico.
+>>>>>>> 72e16eb5870e88f0712b204a423b528a82f4368d
