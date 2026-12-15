@@ -193,6 +193,11 @@ export const carreiras = {
         else if (cards.length > 0) this.aviso("");
     },
 
+    irParaEvento() {
+        const id = decodeURIComponent(window.location.hash.slice(1));
+        if (id) document.getElementById(id)?.scrollIntoView();
+    },
+
     eventos() {
         const busca = document.getElementById("pesquisaVaga");
         if (busca) busca.addEventListener("input", () => this.filtrar());
@@ -221,6 +226,8 @@ export const carreiras = {
 
         if (lista.length === 0) this.aviso("Nenhuma oportunidade aberta no momento.");
         else this.filtrar();
+
+        this.irParaEvento();
     }
 };
 

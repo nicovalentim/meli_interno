@@ -39,13 +39,7 @@ export const nav = {
         await template("nav");
 
         const avatar = document.getElementById("avatar");
-        let userAvatar;
-        if (avatar) {
-            avatar.src =
-            userAvatar ?
-                fetch() :
-                "../rsc/icones/avatar.png";
-        }
+        if (avatar) avatar.src = "../rsc/icones/avatar.png";
 
         let linksNav = document.querySelectorAll('nav [data-nav]');
 

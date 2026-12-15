@@ -391,3 +391,95 @@ def popular(limpar: bool = False, db: Session = Depends(get_db),
         raise HTTPException(403, "Dados de teste desligados para MySQL. "
                                  "Defina PERMITIR_DADOS_TESTE=1 se tiver certeza.")
     return popular_banco(db, limpar)
+<<<<<<< HEAD
+
+
+# ---------------------------------------------------------------------------------------------
+# Rotas de leitura que o front end usa nas páginas Desenvolvimento e Perfil
+# ---------------------------------------------------------------------------------------------
+
+@router.get("/cursos", tags=TAG_LEITURA)
+def listar_cursos(db: Session = Depends(get_db), _=Depends(perfil_atual)):
+    """Lista de cursos (global.js -> cursos.comProgresso)."""
+    return [{"id": c.id, "titulo": c.titulo, "modulos": c.modulos,
+             "tempo_conclusao": c.tempo_conclusao, "imagem": c.imagem}
+            for c in db.query(TCurso).order_by(TCurso.id).all()]
+
+
+@router.post("/cursos", response_model=schemas.CursoOut, status_code=201, tags=TAG_LEITURA)
+def criar_curso(dados: schemas.CursoIn, db: Session = Depends(get_db), _=Depends(exige_perfil("admin"))):
+    """Cadastra um curso (página Administrativo). Ele aparece na página Desenvolvimento no próximo carregamento."""
+    if db.query(TCurso).filter_by(titulo=dados.titulo).first():
+        raise HTTPException(409, "Curso já cadastrado")
+    curso = TCurso(**dados.model_dump())
+    db.add(curso)
+    db.commit()
+    db.refresh(curso)
+    return curso
+
+
+@router.get("/cursos/progresso", tags=TAG_LEITURA)
+def progresso_dos_cursos(db: Session = Depends(get_db), perfil: str = Depends(perfil_atual)):
+    """Quanto o perfil do header já fez de cada curso (global.js -> cursos.comProgresso)."""
+    linhas = db.query(TProgressoCurso).filter_by(perfil=perfil).order_by(TProgressoCurso.curso_id).all()
+    return [{"curso_id": l.curso_id, "modulos_concluidos": l.modulos_concluidos,
+             "ultimo_acesso": l.ultimo_acesso.isoformat() if l.ultimo_acesso else None}
+            for l in linhas]
+
+
+@router.get("/perfil", tags=TAG_LEITURA)
+def meu_perfil(db: Session = Depends(get_db), perfil: str = Depends(perfil_atual)):
+    """Dados do perfil do header (perfil.js -> hooks nome, emprego, imagem e indicadores)."""
+    usuario = db.get(TUsuario, perfil)
+    if not usuario:
+        raise HTTPException(404, "Perfil sem dados")
+    return {"nome": usuario.nome, "emprego": usuario.emprego, "imagem": usuario.imagem,
+            "eventos_atendidos": usuario.eventos_atendidos,
+            "vagas_candidatadas": usuario.vagas_candidatadas}
+
+
+@router.patch("/cursos/{curso_id}", tags=TAG_LEITURA)
+def editar_curso(curso_id: int, dados: schemas.CursoPatch, db: Session = Depends(get_db),
+                 _=Depends(exige_perfil("admin"))):
+    """Edita um curso (página Administrativo). Só os campos enviados mudam."""
+    curso = db.get(TCurso, curso_id)
+    if not curso:
+        raise HTTPException(404, "Curso não encontrado")
+    campos = dados.model_dump(exclude_unset=True)
+    novo_titulo = campos.get("titulo")
+    if novo_titulo and db.query(TCurso).filter(TCurso.titulo == novo_titulo, TCurso.id != curso_id).first():
+        raise HTTPException(409, "Curso já cadastrado")
+    for campo, valor in campos.items():
+        setattr(curso, campo, valor)
+    db.commit()
+    db.refresh(curso)
+    return {"id": curso.id, "titulo": curso.titulo, "modulos": curso.modulos,
+            "tempo_conclusao": curso.tempo_conclusao, "imagem": curso.imagem}
+
+
+@router.patch("/perfil", tags=TAG_LEITURA)
+def editar_perfil(dados: schemas.PerfilPatch, db: Session = Depends(get_db),
+                  perfil: str = Depends(perfil_atual)):
+    """Edita nome e foto do perfil do header (botão "Editar perfil" da página Perfil)."""
+    usuario = db.get(TUsuario, perfil)
+    if not usuario:
+        raise HTTPException(404, "Perfil sem dados")
+    campos = dados.model_dump(exclude_unset=True)
+    for campo, valor in campos.items():
+        setattr(usuario, campo, valor)
+
+    # mantém a conta de login igual (senão o nome/foto antigos voltam ao entrar de novo);
+    # só mexe quando há uma única conta com esse perfil, para não trocar a de outra pessoa
+    contas = db.query(models.Usuario).filter_by(perfil=perfil).all()
+    if len(contas) == 1:
+        for campo in ("nome", "imagem"):
+            if campo in campos:
+                setattr(contas[0], campo, campos[campo])
+
+    db.commit()
+    db.refresh(usuario)
+    return {"nome": usuario.nome, "emprego": usuario.emprego, "imagem": usuario.imagem,
+            "eventos_atendidos": usuario.eventos_atendidos,
+            "vagas_candidatadas": usuario.vagas_candidatadas}
+=======
+>>>>>>> 72e16eb5870e88f0712b204a423b528a82f4368d

@@ -1,5 +1,5 @@
 import { banco, sessao } from "./banco.js";
-import { formatar, buscarTodos, escapar, capitalizar } from "./global.js";
+import { formatar, buscarTodos, escapar, capitalizar, urlImagem } from "./global.js";
 import { grafico } from "./grafico.js";
 import { rota } from "./rotas.js";
 
@@ -115,7 +115,7 @@ const tabelas = {
             fonte: "usuarios",
             vazio: "Nenhum usuário cadastrado.",
             colunas: [
-                { rotulo: "Nome", valor: (usuario) => usuario.nome, imagem: (usuario) => usuario.imagem || avatarPadrao },
+                { rotulo: "Nome", valor: (usuario) => usuario.nome, imagem: (usuario) => urlImagem(usuario.imagem, avatarPadrao) },
                 { rotulo: "E-mail", valor: (usuario) => usuario.email },
                 { rotulo: "Perfil", valor: (usuario) => usuario.perfilRotulo }
             ]

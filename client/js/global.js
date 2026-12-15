@@ -616,7 +616,7 @@ export const gestao = {
         contador.textContent = this.itens.length ? `Exibindo ${visiveis.length} de ${this.itens.length}` : "";
 
         if (this.itens.length === 0) this.avisar(`Nenhum ${this.singular} cadastrado.`);
-        else if (visiveis.length === 0) this.avisar("Nenum resultado para a busca.");
+        else if (visiveis.length === 0) this.avisar("Nenhum resultado para a busca.");
         else this.avisar("");
     },
 
@@ -871,7 +871,7 @@ export const menuUsuario = {
             this.avatar.onerror = null;
             this.avatar.src = avatarPadrao;
         };
-        this.avatar.src = usuario?.imagem || avatarPadrao;
+        this.avatar.src = urlImagem(usuario?.imagem, avatarPadrao);
     },
 
     ligarEventos() {

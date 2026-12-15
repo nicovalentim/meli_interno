@@ -1,5 +1,9 @@
 import { banco, ApiErro, sessao } from "./banco.js";
+<<<<<<< HEAD
+import { cursos, formatar, formulario, menuUsuario, urlImagem } from "./global.js";
+=======
 import { cursos, formatar, formulario, menuUsuario, reduzirImagem } from "./global.js";
+>>>>>>> 72e16eb5870e88f0712b204a423b528a82f4368d
 import { rota } from "./rotas.js";
 
 const avatarPadrao = "../rsc/icones/avatar.png";
@@ -58,7 +62,6 @@ const edicao = {
 
     campos: [
         { nome: "nome", rotulo: "Nome", tipo: "texto", obrigatorio: true, tamanhoMaximo: 120 },
-        { nome: "emprego", rotulo: "Cargo", tipo: "texto", tamanhoMaximo: 120 },
         {
             nome: "imagem", rotulo: "Foto de perfil", tipo: "texto", tamanhoMaximo: 300,
             dica: "Opcional. URL ou caminho, ex.: /rsc/icones/avatar.png. Para enviar um arquivo, use \"Trocar foto\"."
@@ -101,7 +104,7 @@ const edicao = {
         painel.innerHTML = formulario.gerar({
             prefixo: this.prefixo,
             titulo: "Editar perfil",
-            descricao: "Atualize como você aparece no portal.",
+            descricao: "Atualize como você aparece no portal. O cargo não pode ser alterado.",
             campos: this.campos,
             valores: this.originais,
             rotuloEnviar: "Salvar alterações",
@@ -238,7 +241,7 @@ export const perfil = {
         };
         foto.src = avatarPadrao;
         const url = await usuario.imagem();
-        if (url) foto.src = url;
+        if (url) foto.src = urlImagem(url, avatarPadrao);
     },
 
     async cabecalho(limpar = false) {

@@ -43,7 +43,11 @@ def editar(vaga_id: int, dados: schemas.VagaPatch, db: Session = Depends(get_db)
     vaga = db.get(models.Vaga, vaga_id)
     if not vaga:
         raise HTTPException(404, "Vaga não encontrada")
+<<<<<<< HEAD
+    for campo, valor in dados.model_dump(exclude_unset=True).items():  # só o que foi enviado
+=======
     for campo, valor in dados.model_dump(exclude_unset=True).items():
+>>>>>>> 72e16eb5870e88f0712b204a423b528a82f4368d
         setattr(vaga, campo, valor)
     db.commit()
     db.refresh(vaga)
