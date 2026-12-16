@@ -119,7 +119,6 @@ def anonimizar(lead_id: int, db: Session = Depends(get_db), _=Depends(SO_ADMIN))
     return lead
 
 
->>>>>>> 72e16eb5870e88f0712b204a423b528a82f4368d
 @router.delete("/{lead_id}", status_code=204)
 def deletar(lead_id: int, db: Session = Depends(get_db), _=Depends(SO_ADMIN)):
     # Também é o que permite excluir um evento que já tem leads.
