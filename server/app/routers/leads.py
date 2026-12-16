@@ -94,8 +94,6 @@ def listar(evento_id: Optional[int] = None, incluir_anonimizados: bool = True,
         q = q.filter(models.Lead.anonimizado_em.is_(None))
     return q.order_by(models.Lead.id).offset(offset).limit(limit).all()
 
-<<<<<<< HEAD
-=======
 
 @router.post("/retencao")
 def aplicar_retencao(db: Session = Depends(get_db), _=Depends(SO_ADMIN)):
