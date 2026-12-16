@@ -1,9 +1,5 @@
 import { banco, ApiErro, sessao } from "./banco.js";
-<<<<<<< HEAD
-import { cursos, formatar, formulario, menuUsuario, urlImagem } from "./global.js";
-=======
-import { cursos, formatar, formulario, menuUsuario, reduzirImagem } from "./global.js";
->>>>>>> 72e16eb5870e88f0712b204a423b528a82f4368d
+import { cursos, formatar, formulario, menuUsuario, reduzirImagem, urlImagem } from "./global.js";
 import { rota } from "./rotas.js";
 
 const avatarPadrao = "../rsc/icones/avatar.png";
